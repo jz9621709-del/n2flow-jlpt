@@ -3,10 +3,11 @@ import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 const isGitHubPages = process.env.GITHUB_PAGES === "true";
+const isNetlify = process.env.NETLIFY === "true" || process.env.NETLIFY_BUILD === "true";
 
 export default defineConfig({
   base: isGitHubPages ? "./" : "/",
-  plugins: isGitHubPages ? [react()] : [react(), cloudflare()],
+  plugins: isGitHubPages || isNetlify ? [react()] : [react(), cloudflare()],
   build: {
     rollupOptions: {
       output: {

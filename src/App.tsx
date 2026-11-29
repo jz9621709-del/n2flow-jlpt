@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useN2Store } from "./store/useN2Store";
+import { initCloudSyncLifecycle } from "./store/useCloudStore";
 import { decodeSyncCode } from "./engine/export";
 import { BottomNav, type NavTab, ToastStack } from "./components/SwissUI";
 import { PointsModal } from "./components/PointsModal";
@@ -18,6 +19,11 @@ export default function App() {
   const [syncOpen, setSyncOpen] = useState(false);
 
   const unmasteredMistakes = useN2Store((s) => s.mistakes.filter((m) => !m.mastered).length);
+
+  // Start real-time cloud auto-sync (pull on launch, auto-save on every change, live 15s refresh)
+  useEffect(() => {
+    return initCloudSyncLifecycle();
+  }, []);
 
   // Automatic missed-day check-in penalty settlement on launch & day rollover
   useEffect(() => {

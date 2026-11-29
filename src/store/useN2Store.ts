@@ -259,6 +259,7 @@ interface N2Store extends PersistedN2State {
   updateAISettings: (patch: Partial<AISettings>) => void;
   calibrateProgress: (lessonId: number, phase: DayPhase, checkedInDayA?: boolean) => void;
   importData: (raw: Partial<PersistedN2State>) => void;
+  applyCloudSnapshot: (raw: Partial<PersistedN2State>) => void;
   resetAll: () => void;
   dismissInstallHint: () => void;
 }
@@ -1297,6 +1298,37 @@ export const useN2Store = create<N2Store>()(
               ai: {
                 ...DEFAULT_SETTINGS.ai,
                 ...(raw.settings?.ai ?? {}),
+              },
+            },
+          };
+        }),
+
+      applyCloudSnapshot: (raw) =>
+        set((s) => {
+          const base = createSyncedInitialState();
+          const localApiKey = s.settings.ai.apiKey;
+          return {
+            ...base,
+            ...raw,
+            version: 2,
+            lessons: raw.lessons ?? s.lessons,
+            completedUnitReviews: raw.completedUnitReviews ?? s.completedUnitReviews,
+            weeklyRestByWeek: raw.weeklyRestByWeek ?? {},
+            redeemedRestDates: raw.redeemedRestDates ?? [],
+            forceMajeureDates: raw.forceMajeureDates ?? [],
+            penalizedDates: raw.penalizedDates ?? {},
+            lastPenaltySettledDate:
+              raw.lastPenaltySettledDate ?? s.lastPenaltySettledDate ?? addDays(todayStr(), -1),
+            points: typeof raw.points === "number" ? raw.points : s.points,
+            pointsLedger: Array.isArray(raw.pointsLedger) ? raw.pointsLedger : s.pointsLedger,
+            reviewPointsByDate: raw.reviewPointsByDate ?? {},
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...(raw.settings ?? {}),
+              ai: {
+                ...DEFAULT_SETTINGS.ai,
+                ...(raw.settings?.ai ?? {}),
+                apiKey: localApiKey || raw.settings?.ai?.apiKey || "",
               },
             },
           };

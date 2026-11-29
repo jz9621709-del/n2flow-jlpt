@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Cloud,
+  CloudOff,
   Coffee,
   Flame,
   Headphones,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react";
 import type { MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
+import { useCloudStore } from "../store/useCloudStore";
 import {
   formatLessonFull,
   formatLessonShort,
@@ -86,6 +89,8 @@ export function TodayPage({
   onOpenSync: () => void;
 }) {
   const state = useN2Store();
+  const cloudStatus = useCloudStore((s) => s.status);
+  const cloudEnabled = useCloudStore((s) => s.config.enabled);
   const [showVocab, setShowVocab] = useState(false);
   const [showGrammarVocab, setShowGrammarVocab] = useState(false);
   const [showAlgoModal, setShowAlgoModal] = useState(false);
@@ -237,10 +242,37 @@ export function TodayPage({
             <div className="flex items-center gap-1.5">
               <button
                 onClick={onOpenSync}
-                title="进度同步与校准"
-                className="glass-pill flex h-8 w-8 items-center justify-center rounded-full text-swiss-ink2 hover:text-swiss-ink"
+                title="云端自动同步状态与多端设置"
+                className="glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10.5px] font-semibold text-swiss-ink2 hover:text-swiss-ink"
               >
-                <RefreshCw size={13} />
+                {!cloudEnabled ? (
+                  <>
+                    <CloudOff size={12} className="text-swiss-ink3" />
+                    <span>仅本地</span>
+                  </>
+                ) : cloudStatus === "pushing" || cloudStatus === "pulling" ? (
+                  <>
+                    <RefreshCw size={12} className="animate-spin text-swiss-cobalt" />
+                    <span className="text-swiss-cobalt">
+                      {cloudStatus === "pushing" ? "保存中" : "同步中"}
+                    </span>
+                  </>
+                ) : cloudStatus === "synced" ? (
+                  <>
+                    <Cloud size={12} className="text-swiss-emerald" />
+                    <span className="text-swiss-emerald">云端同步</span>
+                  </>
+                ) : cloudStatus === "offline" || cloudStatus === "error" ? (
+                  <>
+                    <CloudOff size={12} className="text-swiss-amber" />
+                    <span className="text-swiss-amber">待同步</span>
+                  </>
+                ) : (
+                  <>
+                    <Cloud size={12} className="text-swiss-ink3" />
+                    <span>同步</span>
+                  </>
+                )}
               </button>
 
               <button
