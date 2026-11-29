@@ -42,8 +42,10 @@ export default function App() {
   const [weeklyRestOpen, setWeeklyRestOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
 
-  // Mobile horizontal swipe tab-switching state
-  const [swipeDx, setSwipeDx] = useState(0);
+  // Mobile horizontal swipe tab-switching state (ref-driven for zero re-renders during drag)
+  const mainRef = useRef<HTMLElement>(null);
+  const swipeRafRef = useRef<number | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
   const swipeRef = useRef<{
     x: number;
     y: number;
@@ -51,6 +53,36 @@ export default function App() {
     locked: "h" | "v" | null;
     blocked: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
+      if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  const clearMainTransform = (animate: boolean) => {
+    const el = mainRef.current;
+    if (!el) return;
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+    if (!animate) {
+      el.style.transition = "";
+      el.style.transform = "";
+      return;
+    }
+    el.style.transition = "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = "translate3d(0, 0, 0)";
+    resetTimerRef.current = window.setTimeout(() => {
+      if (mainRef.current) {
+        mainRef.current.style.transition = "";
+        mainRef.current.style.transform = "";
+      }
+      resetTimerRef.current = null;
+    }, 250);
+  };
 
   const unmasteredMistakes = useN2Store((s) => s.mistakes.filter((m) => !m.mastered).length);
   const anyModalOpen = pointsOpen || weeklyRestOpen || syncOpen;
@@ -146,39 +178,67 @@ export default function App() {
       const idx = TAB_ORDER.indexOf(tab);
       const atLeftEdge = idx === 0 && dx > 0;
       const atRightEdge = idx === TAB_ORDER.length - 1 && dx < 0;
-      const damp = atLeftEdge || atRightEdge ? 0.14 : 0.34;
-      setSwipeDx(dx * damp);
+      const damp = atLeftEdge || atRightEdge ? 0.14 : 0.32;
+      const nextDx = dx * damp;
+      if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
+      swipeRafRef.current = requestAnimationFrame(() => {
+        swipeRafRef.current = null;
+        if (mainRef.current) {
+          mainRef.current.style.transition = "none";
+          mainRef.current.style.transform = `translate3d(${nextDx}px, 0, 0)`;
+        }
+      });
     }
   };
 
   const onTouchEnd = (e: React.TouchEvent) => {
     const s = swipeRef.current;
     swipeRef.current = null;
-    setSwipeDx(0);
-    if (!s || s.blocked || s.locked === "v") return;
+    if (swipeRafRef.current !== null) {
+      cancelAnimationFrame(swipeRafRef.current);
+      swipeRafRef.current = null;
+    }
+
+    if (!s || s.blocked || s.locked === "v") {
+      clearMainTransform(true);
+      return;
+    }
 
     const changed = e.changedTouches[0];
-    if (!changed) return;
+    if (!changed) {
+      clearMainTransform(true);
+      return;
+    }
     const rawDx = changed.clientX - s.x;
     const rawDy = changed.clientY - s.y;
     const isHorizontal =
       s.locked === "h" || (Math.abs(rawDx) > 52 && Math.abs(rawDx) > Math.abs(rawDy) * 1.5);
-    if (!isHorizontal) return;
+    if (!isHorizontal) {
+      clearMainTransform(true);
+      return;
+    }
 
     const elapsed = Math.max(1, Date.now() - s.t);
     const velocity = Math.abs(rawDx) / elapsed;
     const idx = TAB_ORDER.indexOf(tab);
 
     const passedThreshold = Math.abs(rawDx) > 60 || (Math.abs(rawDx) > 34 && velocity > 0.32);
-    if (!passedThreshold) return;
+    if (!passedThreshold) {
+      clearMainTransform(true);
+      return;
+    }
 
     // Swipe Left (finger moves right -> left) => Next tab on the right
     if (rawDx < 0 && idx < TAB_ORDER.length - 1) {
+      clearMainTransform(false);
       switchTab(TAB_ORDER[idx + 1], "right");
     }
     // Swipe Right (finger moves left -> right) => Previous tab on the left
     else if (rawDx > 0 && idx > 0) {
+      clearMainTransform(false);
       switchTab(TAB_ORDER[idx - 1], "left");
+    } else {
+      clearMainTransform(true);
     }
   };
 
@@ -191,30 +251,33 @@ export default function App() {
 
   return (
     <div className="swiss-canvas">
-      {/* Liquid Glass Morphing Gradient Cover Screen (Swipe right to enter) */}
+      {/* Liquid Glass Morphing Gradient Cover Screen (Swipe left or right to flip & enter) */}
       {showCover && <LiquidCover onEnter={() => setShowCover(false)} />}
 
-      {/* Ambient Animated Swiss Chromatic Gradient Orbs behind Frosted Glass */}
-      <div className="swiss-ambient" aria-hidden="true">
-        <div className="swiss-orb swiss-orb-red" />
-        <div className="swiss-orb swiss-orb-cobalt" />
-        <div className="swiss-orb swiss-orb-pearl" />
-      </div>
+      {/* Ambient Animated Swiss Chromatic Gradient Orbs (paused while cover is active to save mobile GPU) */}
+      {!showCover && (
+        <div className="swiss-ambient" aria-hidden="true">
+          <div className="swiss-orb swiss-orb-red" />
+          <div className="swiss-orb swiss-orb-cobalt" />
+          <div className="swiss-orb swiss-orb-pearl" />
+        </div>
+      )}
 
       {/* Main Centered Precision Swiss Shell with Mobile Horizontal Swipe Navigation */}
       <main
+        ref={mainRef}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={() => {
           swipeRef.current = null;
-          setSwipeDx(0);
+          if (swipeRafRef.current !== null) {
+            cancelAnimationFrame(swipeRafRef.current);
+            swipeRafRef.current = null;
+          }
+          clearMainTransform(true);
         }}
-        style={{
-          touchAction: "pan-y",
-          transform: swipeDx !== 0 ? `translate3d(${swipeDx}px, 0, 0)` : undefined,
-          transition: swipeDx !== 0 ? "none" : "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
+        style={{ touchAction: "pan-y" }}
         className="relative z-10 mx-auto min-h-dvh w-full max-w-[560px]"
       >
         <div key={tab} className={tabAnimClass}>
