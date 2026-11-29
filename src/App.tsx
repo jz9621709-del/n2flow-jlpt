@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useN2Store } from "./store/useN2Store";
 import { initCloudSyncLifecycle } from "./store/useCloudStore";
 import { decodeSyncCode } from "./engine/export";
 import { BottomNav, type NavTab, ToastStack } from "./components/SwissUI";
+import { LiquidCover } from "./components/LiquidCover";
 import { PointsModal } from "./components/PointsModal";
 import { WeeklyRestModal } from "./components/WeeklyRestModal";
 import { SyncModal } from "./components/SyncModal";
@@ -11,14 +12,48 @@ import { CoachPage } from "./pages/CoachPage";
 import { RoadmapPage } from "./pages/RoadmapPage";
 import { NotebookPage } from "./pages/NotebookPage";
 
+const TAB_ORDER: NavTab[] = ["today", "coach", "roadmap", "notebook"];
+
+function isSwipeBlockedTarget(target: EventTarget | null): boolean {
+  let el = target as HTMLElement | null;
+  while (el && el !== document.body) {
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (el.dataset?.noSwipe === "true") return true;
+    // Skip horizontal scroll containers so swiping inside tables / chip strips works naturally
+    const style = window.getComputedStyle(el);
+    if (
+      (style.overflowX === "auto" || style.overflowX === "scroll") &&
+      el.scrollWidth > el.clientWidth + 6
+    ) {
+      return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
 export default function App() {
+  const [showCover, setShowCover] = useState(true);
   const [tab, setTab] = useState<NavTab>("today");
+  const [tabAnimDir, setTabAnimDir] = useState<"left" | "right" | null>(null);
   const [notebookInitSection, setNotebookInitSection] = useState<"mistakes" | "settings">("mistakes");
   const [pointsOpen, setPointsOpen] = useState(false);
   const [weeklyRestOpen, setWeeklyRestOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
 
+  // Mobile horizontal swipe tab-switching state
+  const [swipeDx, setSwipeDx] = useState(0);
+  const swipeRef = useRef<{
+    x: number;
+    y: number;
+    t: number;
+    locked: "h" | "v" | null;
+    blocked: boolean;
+  } | null>(null);
+
   const unmasteredMistakes = useN2Store((s) => s.mistakes.filter((m) => !m.mastered).length);
+  const anyModalOpen = pointsOpen || weeklyRestOpen || syncOpen;
 
   // Start real-time cloud auto-sync (pull on launch, auto-save on every change, live 15s refresh)
   useEffect(() => {
@@ -62,13 +97,98 @@ export default function App() {
     }
   }, []);
 
+  const switchTab = (next: NavTab, dir: "left" | "right" | null = null) => {
+    if (next === tab) return;
+    if (next === "notebook") setNotebookInitSection("mistakes");
+    setTabAnimDir(dir);
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const openAISettings = () => {
     setNotebookInitSection("settings");
+    setTabAnimDir("right");
     setTab("notebook");
   };
 
+  // --- Mobile Horizontal Swipe Handlers ---
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (showCover || anyModalOpen || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    swipeRef.current = {
+      x: t.clientX,
+      y: t.clientY,
+      t: Date.now(),
+      locked: null,
+      blocked: isSwipeBlockedTarget(e.target),
+    };
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = swipeRef.current;
+    if (!s || s.blocked || showCover || anyModalOpen || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+
+    if (!s.locked) {
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+        s.locked = "h";
+      } else if (Math.abs(dy) > 12) {
+        s.locked = "v";
+        return;
+      } else {
+        return;
+      }
+    }
+
+    if (s.locked === "h") {
+      const idx = TAB_ORDER.indexOf(tab);
+      const atLeftEdge = idx === 0 && dx > 0;
+      const atRightEdge = idx === TAB_ORDER.length - 1 && dx < 0;
+      const damp = atLeftEdge || atRightEdge ? 0.14 : 0.34;
+      setSwipeDx(dx * damp);
+    }
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = swipeRef.current;
+    swipeRef.current = null;
+    setSwipeDx(0);
+    if (!s || s.blocked || s.locked !== "h") return;
+
+    const changed = e.changedTouches[0];
+    if (!changed) return;
+    const rawDx = changed.clientX - s.x;
+    const elapsed = Math.max(1, Date.now() - s.t);
+    const velocity = Math.abs(rawDx) / elapsed;
+    const idx = TAB_ORDER.indexOf(tab);
+
+    const passedThreshold = Math.abs(rawDx) > 64 || (Math.abs(rawDx) > 36 && velocity > 0.35);
+    if (!passedThreshold) return;
+
+    // Swipe Left (finger moves right -> left) => Next tab on the right
+    if (rawDx < 0 && idx < TAB_ORDER.length - 1) {
+      switchTab(TAB_ORDER[idx + 1], "right");
+    }
+    // Swipe Right (finger moves left -> right) => Previous tab on the left
+    else if (rawDx > 0 && idx > 0) {
+      switchTab(TAB_ORDER[idx - 1], "left");
+    }
+  };
+
+  const tabAnimClass =
+    tabAnimDir === "right"
+      ? "anim-tab-right"
+      : tabAnimDir === "left"
+      ? "anim-tab-left"
+      : "";
+
   return (
     <div className="swiss-canvas">
+      {/* Liquid Glass Morphing Gradient Cover Screen (Swipe right to enter) */}
+      {showCover && <LiquidCover onEnter={() => setShowCover(false)} />}
+
       {/* Ambient Animated Swiss Chromatic Gradient Orbs behind Frosted Glass */}
       <div className="swiss-ambient" aria-hidden="true">
         <div className="swiss-orb swiss-orb-red" />
@@ -76,38 +196,56 @@ export default function App() {
         <div className="swiss-orb swiss-orb-pearl" />
       </div>
 
-      {/* Main Centered Precision Swiss Shell */}
-      <main className="relative z-10 mx-auto min-h-dvh w-full max-w-[560px]">
-        {tab === "today" && (
-          <TodayPage
-            onOpenPoints={() => setPointsOpen(true)}
-            onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
-            onOpenSync={() => setSyncOpen(true)}
-          />
-        )}
-        {tab === "coach" && <CoachPage onGoSettings={openAISettings} />}
-        {tab === "roadmap" && <RoadmapPage onOpenWeeklyRest={() => setWeeklyRestOpen(true)} />}
-        {tab === "notebook" && (
-          <NotebookPage
-            key={notebookInitSection}
-            initialSection={notebookInitSection}
-            onOpenPoints={() => setPointsOpen(true)}
-            onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
-            onOpenSync={() => setSyncOpen(true)}
-          />
-        )}
+      {/* Main Centered Precision Swiss Shell with Mobile Horizontal Swipe Navigation */}
+      <main
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => {
+          swipeRef.current = null;
+          setSwipeDx(0);
+        }}
+        style={{
+          transform: swipeDx !== 0 ? `translate3d(${swipeDx}px, 0, 0)` : undefined,
+          transition: swipeDx !== 0 ? "none" : "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+        className="relative z-10 mx-auto min-h-dvh w-full max-w-[560px]"
+      >
+        <div key={tab} className={tabAnimClass}>
+          {tab === "today" && (
+            <TodayPage
+              onOpenPoints={() => setPointsOpen(true)}
+              onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
+              onOpenSync={() => setSyncOpen(true)}
+              onOpenCover={() => setShowCover(true)}
+            />
+          )}
+          {tab === "coach" && <CoachPage onGoSettings={openAISettings} />}
+          {tab === "roadmap" && <RoadmapPage onOpenWeeklyRest={() => setWeeklyRestOpen(true)} />}
+          {tab === "notebook" && (
+            <NotebookPage
+              key={notebookInitSection}
+              initialSection={notebookInitSection}
+              onOpenPoints={() => setPointsOpen(true)}
+              onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
+              onOpenSync={() => setSyncOpen(true)}
+            />
+          )}
+        </div>
       </main>
 
       {/* Floating Frosted Glass Navigation Dock */}
-      <BottomNav
-        tab={tab}
-        onChange={(next) => {
-          if (next === "notebook") setNotebookInitSection("mistakes");
-          setTab(next);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-        badges={{ notebook: unmasteredMistakes }}
-      />
+      {!showCover && (
+        <BottomNav
+          tab={tab}
+          onChange={(next) => {
+            const fromIdx = TAB_ORDER.indexOf(tab);
+            const toIdx = TAB_ORDER.indexOf(next);
+            switchTab(next, toIdx > fromIdx ? "right" : toIdx < fromIdx ? "left" : null);
+          }}
+          badges={{ notebook: unmasteredMistakes }}
+        />
+      )}
 
       {/* Global Interactive Glass Sheets */}
       <PointsModal open={pointsOpen} onClose={() => setPointsOpen(false)} />

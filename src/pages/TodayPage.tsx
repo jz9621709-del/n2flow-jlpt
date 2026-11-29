@@ -80,10 +80,12 @@ export function TodayPage({
   onOpenPoints,
   onOpenWeeklyRest,
   onOpenSync,
+  onOpenCover,
 }: {
   onOpenPoints: () => void;
   onOpenWeeklyRest: () => void;
   onOpenSync: () => void;
+  onOpenCover: () => void;
 }) {
   const state = useN2Store();
   const cloudStatus = useCloudStore((s) => s.status);
