@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   BookOpen,
@@ -369,9 +370,9 @@ export function GlassModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div
         onClick={onClose}
@@ -409,7 +410,8 @@ export function GlassModal({
         </div>
         <div className="overflow-y-auto px-5 pb-6 pt-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

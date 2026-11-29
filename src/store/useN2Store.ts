@@ -440,6 +440,59 @@ export const useN2Store = create<N2Store>()(
               kind: "mojitest",
             });
           }
+        } else {
+          // Unchecking cleanly refunds previously awarded MOJiTest points & combo bonus
+          if (isReview && prev.mojitestReviewPointsAwarded) {
+            const refund = Math.min(runningBalance, MOJITEST_REVIEW_POINTS);
+            delta -= refund;
+            runningBalance -= refund;
+            nextRec.mojitestReviewPointsAwarded = false;
+            if (refund > 0) {
+              ledgerAdds.push({
+                id: makeId("pts"),
+                date,
+                createdAt: new Date().toISOString(),
+                delta: -refund,
+                balanceAfter: runningBalance,
+                reason: "取消 MOJiTest 单词复习打卡（退回积分）",
+                kind: "mojitest",
+              });
+            }
+          } else if (!isReview && prev.mojitestNewPointsAwarded) {
+            const refund = Math.min(runningBalance, MOJITEST_NEW_POINTS);
+            delta -= refund;
+            runningBalance -= refund;
+            nextRec.mojitestNewPointsAwarded = false;
+            if (refund > 0) {
+              ledgerAdds.push({
+                id: makeId("pts"),
+                date,
+                createdAt: new Date().toISOString(),
+                delta: -refund,
+                balanceAfter: runningBalance,
+                reason: "取消 MOJiTest 单词新学打卡（退回积分）",
+                kind: "mojitest",
+              });
+            }
+          }
+
+          if (prev.mojitestComboAwarded) {
+            const comboRefund = Math.min(runningBalance, MOJITEST_COMBO_BONUS);
+            delta -= comboRefund;
+            runningBalance -= comboRefund;
+            nextRec.mojitestComboAwarded = false;
+            if (comboRefund > 0) {
+              ledgerAdds.push({
+                id: makeId("pts"),
+                date,
+                createdAt: new Date().toISOString(),
+                delta: -comboRefund,
+                balanceAfter: runningBalance,
+                reason: "取消 MOJiTest 双修加成（退回积分）",
+                kind: "mojitest",
+              });
+            }
+          }
         }
 
         set({

@@ -592,35 +592,142 @@
   animation: ttsPulse 0.62s ease-in-out infinite;
 }
 
-/* Tab Horizontal Swipe Spring Entrance */
-@keyframes tabSlideFromRight {
-  from {
-    opacity: 0.35;
-    transform: translate3d(30px, 0, 0) scale(0.985);
+/* ================================================================
+   3D OPTICAL GLASS FLIP & STAGGERED ELEMENT CASCADE ON TAB SWITCH
+   Temporarily swaps backdrop-filter to optical glass gradient during
+   the ~550ms 3D rotateY flip -> ZERO WebKit tile flicker at 120fps!
+   ================================================================ */
+.is-glass-flipping .liquid-card,
+.is-glass-flipping .liquid-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
+}
+
+@keyframes glassFlipInFromRight {
+  0% {
+    opacity: 0;
+    transform: perspective(1150px) translate3d(34px, 14px, -54px) rotateY(24deg) scale(0.94);
   }
-  to {
+  60% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
-}
-
-@keyframes tabSlideFromLeft {
-  from {
-    opacity: 0.35;
-    transform: translate3d(-30px, 0, 0) scale(0.985);
-  }
-  to {
+  100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
-.anim-tab-right {
-  animation: tabSlideFromRight 0.34s var(--ease-apple) backwards;
+@keyframes glassFlipInFromLeft {
+  0% {
+    opacity: 0;
+    transform: perspective(1150px) translate3d(-34px, 14px, -54px) rotateY(-24deg) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.anim-tab-left {
-  animation: tabSlideFromLeft 0.34s var(--ease-apple) backwards;
+@keyframes glassSheenSweepRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(95%, 0, 0) skewX(-16deg);
+  }
+  25% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-16deg);
+  }
+}
+
+@keyframes glassSheenSweepLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(16deg);
+  }
+  25% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(95%, 0, 0) skewX(16deg);
+  }
+}
+
+.glass-flip-sheen {
+  position: fixed;
+  inset: -10% -25%;
+  z-index: 45;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 80%
+  );
+  will-change: transform, opacity;
+}
+
+.glass-flip-sheen-right {
+  animation: glassSheenSweepRight 0.46s var(--ease-apple) forwards;
+}
+
+.glass-flip-sheen-left {
+  animation: glassSheenSweepLeft 0.46s var(--ease-apple) forwards;
+}
+
+.tab-glass-right > div > * {
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: glassFlipInFromRight 0.5s var(--ease-liquid) both !important;
+}
+
+.tab-glass-left > div > * {
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: glassFlipInFromLeft 0.5s var(--ease-liquid) both !important;
+}
+
+.is-glass-flipping .tab-glass-right > div > *,
+.is-glass-flipping .tab-glass-left > div > * {
+  will-change: transform, opacity;
+}
+
+.tab-glass-right > div > *:nth-child(1),
+.tab-glass-left > div > *:nth-child(1) {
+  animation-delay: 0ms !important;
+}
+.tab-glass-right > div > *:nth-child(2),
+.tab-glass-left > div > *:nth-child(2) {
+  animation-delay: 58ms !important;
+}
+.tab-glass-right > div > *:nth-child(3),
+.tab-glass-left > div > *:nth-child(3) {
+  animation-delay: 116ms !important;
+}
+.tab-glass-right > div > *:nth-child(4),
+.tab-glass-left > div > *:nth-child(4) {
+  animation-delay: 174ms !important;
+}
+.tab-glass-right > div > *:nth-child(5),
+.tab-glass-left > div > *:nth-child(5) {
+  animation-delay: 232ms !important;
+}
+.tab-glass-right > div > *:nth-child(n + 6),
+.tab-glass-left > div > *:nth-child(n + 6) {
+  animation-delay: 280ms !important;
 }
 
 /* ================================================================

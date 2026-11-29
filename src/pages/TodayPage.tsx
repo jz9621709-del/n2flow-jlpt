@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowRight,
   Calendar,
@@ -178,7 +179,11 @@ export function TodayPage({
         state.toast(`已勾选 ${label}`, "info");
       }
     } else {
-      state.toast(`已取消 ${label}`, "info");
+      if (res.pointsAwarded < 0) {
+        state.toast(`已取消 ${label} · 已退回 ${res.pointsAwarded} PTS`, "info");
+      } else {
+        state.toast(`已取消 ${label}`, "info");
+      }
     }
   };
 
@@ -988,54 +993,58 @@ export function TodayPage({
         </LiquidCard>
       </section>
 
-      {/* ===== FLOATING LIQUID GLASS CHECK-IN CAPSULE ===== */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#F2F4F8]/80 via-[#F2F4F8]/45 to-transparent pt-6">
-        <div className="mx-auto w-full max-w-[560px] px-3 pb-[calc(78px+env(safe-area-inset-bottom))]">
-          <div className="liquid-dock pointer-events-auto flex items-center gap-2 rounded-[24px] p-1.5">
-          <button
-            type="button"
-            onClick={onOpenWeeklyRest}
-            className="swiss-btn-ghost flex shrink-0 items-center gap-1.5 !rounded-[18px] px-3.5 py-2.5 text-[11.5px] font-bold"
-          >
-            <Calendar size={13} className="text-swiss-cobalt" />
-            <span>休息日</span>
-          </button>
+      {/* ===== FLOATING LIQUID GLASS CHECK-IN CAPSULE (PORTALED TO VIEWPORT -> PERMANENTLY FIXED, ZERO RETRACTION) ===== */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#F2F4F8]/80 via-[#F2F4F8]/45 to-transparent pt-6">
+            <div className="mx-auto w-full max-w-[560px] px-3 pb-[calc(78px+env(safe-area-inset-bottom))]">
+              <div className="liquid-dock pointer-events-auto flex items-center gap-2 rounded-[24px] p-1.5">
+                <button
+                  type="button"
+                  onClick={onOpenWeeklyRest}
+                  className="swiss-btn-ghost flex shrink-0 items-center gap-1.5 !rounded-[18px] px-3.5 py-2.5 text-[11.5px] font-bold"
+                >
+                  <Calendar size={13} className="text-swiss-cobalt" />
+                  <span>休息日</span>
+                </button>
 
-          {todayDone ? (
-            <button
-              type="button"
-              onClick={onOpenPoints}
-              className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-emerald-500 to-swiss-emerald py-2.5 text-[13px] font-bold text-white shadow-sm"
-            >
-              <CheckCircle2 size={15} />
-              今日已打卡 · {state.points} PTS
-            </button>
-          ) : isRestDay ? (
-            <button
-              type="button"
-              onClick={onOpenPoints}
-              className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-blue-500 to-swiss-cobalt py-2.5 text-[13px] font-bold text-white shadow-sm"
-            >
-              <ShieldCheck size={15} />
-              今日休息中 · 护盾保护
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleCheckIn}
-              className="swiss-btn-primary flex flex-1 items-center justify-center gap-2 py-2.5 text-[13px] font-bold"
-            >
-              <Sparkles size={14} />
-              <span className="tnum">
-                {allTasksDone
-                  ? `完成今日主线打卡 (+${rewardPreview.total} PTS)`
-                  : `主线打卡 (${doneTaskCount}/${tasks.length} · +${rewardPreview.total} PTS)`}
-              </span>
-            </button>
-          )}
-          </div>
-        </div>
-      </div>
+                {todayDone ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPoints}
+                    className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-emerald-500 to-swiss-emerald py-2.5 text-[13px] font-bold text-white shadow-sm"
+                  >
+                    <CheckCircle2 size={15} />
+                    今日已打卡 · {state.points} PTS
+                  </button>
+                ) : isRestDay ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPoints}
+                    className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-blue-500 to-swiss-cobalt py-2.5 text-[13px] font-bold text-white shadow-sm"
+                  >
+                    <ShieldCheck size={15} />
+                    今日休息中 · 护盾保护
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCheckIn}
+                    className="swiss-btn-primary flex flex-1 items-center justify-center gap-2 py-2.5 text-[13px] font-bold"
+                  >
+                    <Sparkles size={14} />
+                    <span className="tnum">
+                      {allTasksDone
+                        ? `完成今日主线打卡 (+${rewardPreview.total} PTS)`
+                        : `主线打卡 (${doneTaskCount}/${tasks.length} · +${rewardPreview.total} PTS)`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ===== MODAL: ADJUST CURRENT LESSON ===== */}
       <GlassModal

@@ -36,7 +36,9 @@ function isSwipeBlockedTarget(target: EventTarget | null): boolean {
 export default function App() {
   const [showCover, setShowCover] = useState(true);
   const [tab, setTab] = useState<NavTab>("today");
+  const [navTab, setNavTab] = useState<NavTab>("today");
   const [tabAnimDir, setTabAnimDir] = useState<"left" | "right" | null>(null);
+  const [flipSheen, setFlipSheen] = useState<{ dir: "left" | "right"; key: number } | null>(null);
   const [notebookInitSection, setNotebookInitSection] = useState<"mistakes" | "settings">("mistakes");
   const [pointsOpen, setPointsOpen] = useState(false);
   const [weeklyRestOpen, setWeeklyRestOpen] = useState(false);
@@ -47,6 +49,9 @@ export default function App() {
   const coverDragRef = useRef(0);
   const swipeRafRef = useRef<number | null>(null);
   const resetTimerRef = useRef<number | null>(null);
+  const flipSwapTimerRef = useRef<number | null>(null);
+  const flipCleanTimerRef = useRef<number | null>(null);
+  const hasMainTransformRef = useRef(false);
   const swipeRef = useRef<{
     x: number;
     y: number;
@@ -102,30 +107,43 @@ export default function App() {
     return () => {
       if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
       if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+      if (flipSwapTimerRef.current !== null) window.clearTimeout(flipSwapTimerRef.current);
+      if (flipCleanTimerRef.current !== null) window.clearTimeout(flipCleanTimerRef.current);
     };
   }, []);
 
   const clearMainTransform = (animate: boolean) => {
     const el = mainRef.current;
+    coverDragRef.current = 0;
     if (!el) return;
     if (resetTimerRef.current !== null) {
       window.clearTimeout(resetTimerRef.current);
       resetTimerRef.current = null;
     }
+    // Never touch mainRef styles if no horizontal drag transform was ever applied!
+    if (!hasMainTransformRef.current) return;
+
     if (!animate) {
+      hasMainTransformRef.current = false;
       el.style.transition = "";
       el.style.transform = "";
+      el.style.opacity = "";
       return;
     }
-    el.style.transition = "transform 0.28s cubic-bezier(0.34, 1.32, 0.64, 1)";
-    el.style.transform = "translate3d(0, 0, 0)";
+    el.style.transition =
+      "transform 0.34s cubic-bezier(0.34, 1.32, 0.64, 1), opacity 0.24s ease";
+    el.style.transform = "perspective(1320px) translate3d(0, 0, 0) rotateY(0deg) scale(1)";
+    el.style.opacity = "1";
     resetTimerRef.current = window.setTimeout(() => {
+      hasMainTransformRef.current = false;
       if (mainRef.current) {
         mainRef.current.style.transition = "";
         mainRef.current.style.transform = "";
+        mainRef.current.style.opacity = "";
+        mainRef.current.classList.remove("is-glass-flipping");
       }
       resetTimerRef.current = null;
-    }, 290);
+    }, 350);
   };
 
   const unmasteredMistakes = useN2Store((s) => s.mistakes.filter((m) => !m.mastered).length);
@@ -170,18 +188,83 @@ export default function App() {
     }
   }, []);
 
-  const switchTab = (next: NavTab, dir: "left" | "right" | null = null) => {
-    if (next === tab) return;
-    if (next === "notebook") setNotebookInitSection("mistakes");
-    setTabAnimDir(dir);
-    setTab(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  /**
+   * 3D Optical Glass Flip Exit -> Staggered Element Cascade Entrance
+   * Temporarily sets `.is-glass-flipping` to prevent WebKit backdrop-filter flicker during rotateY.
+   */
+  const switchTab = (
+    next: NavTab,
+    dir: "left" | "right" | null = null,
+    options?: { targetNotebookSection?: "mistakes" | "settings" }
+  ) => {
+    if (next === tab && next === navTab) return;
+    setNavTab(next);
+
+    if (flipSwapTimerRef.current !== null) {
+      window.clearTimeout(flipSwapTimerRef.current);
+      flipSwapTimerRef.current = null;
+    }
+    if (flipCleanTimerRef.current !== null) {
+      window.clearTimeout(flipCleanTimerRef.current);
+      flipCleanTimerRef.current = null;
+    }
+
+    const fromIdx = TAB_ORDER.indexOf(tab);
+    const toIdx = TAB_ORDER.indexOf(next);
+    const resolvedDir: "left" | "right" = dir ?? (toIdx >= fromIdx ? "right" : "left");
+
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    const el = mainRef.current;
+
+    const commitSwap = () => {
+      hasMainTransformRef.current = false;
+      coverDragRef.current = 0;
+      if (mainRef.current) {
+        mainRef.current.style.transition = "";
+        mainRef.current.style.transform = "";
+        mainRef.current.style.opacity = "";
+      }
+      if (next === "notebook") {
+        setNotebookInitSection(options?.targetNotebookSection ?? "mistakes");
+      }
+      setTabAnimDir(resolvedDir);
+      setTab(next);
+      window.scrollTo({ top: 0, behavior: "auto" });
+
+      flipCleanTimerRef.current = window.setTimeout(() => {
+        if (mainRef.current) {
+          mainRef.current.classList.remove("is-glass-flipping");
+        }
+        setFlipSheen(null);
+        flipCleanTimerRef.current = null;
+      }, 660);
+    };
+
+    if (reduced || !el) {
+      commitSwap();
+      return;
+    }
+
+    // Phase 1: Crisp 3D optical glass flip-out + crystal glare sweep
+    el.classList.add("is-glass-flipping");
+    hasMainTransformRef.current = true;
+    const sign = resolvedDir === "right" ? -1 : 1;
+    coverDragRef.current = sign * 0.42;
+    setFlipSheen({ dir: resolvedDir, key: Date.now() });
+
+    el.style.transition =
+      "transform 0.165s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease";
+    el.style.transform = `perspective(1320px) translate3d(${sign * 42}px, 0, -68px) rotateY(${sign * 34}deg) scale(0.94)`;
+    el.style.opacity = "0";
+
+    flipSwapTimerRef.current = window.setTimeout(() => {
+      flipSwapTimerRef.current = null;
+      commitSwap();
+    }, 160);
   };
 
   const openAISettings = () => {
-    setNotebookInitSection("settings");
-    setTabAnimDir("right");
-    setTab("notebook");
+    switchTab("notebook", "right", { targetNotebookSection: "settings" });
   };
 
   const onTouchStart = (e: React.TouchEvent) => {
@@ -218,14 +301,21 @@ export default function App() {
       const idx = TAB_ORDER.indexOf(tab);
       const atLeftEdge = idx === 0 && dx > 0;
       const atRightEdge = idx === TAB_ORDER.length - 1 && dx < 0;
-      const damp = atLeftEdge || atRightEdge ? 0.14 : 0.3;
-      const nextDx = dx * damp;
+      const damp = atLeftEdge || atRightEdge ? 0.14 : 0.36;
+      const tx = dx * damp;
+      const p = Math.max(-1, Math.min(1, (dx / 240) * (atLeftEdge || atRightEdge ? 0.35 : 1)));
+      const absP = Math.abs(p);
+
       if (swipeRafRef.current !== null) cancelAnimationFrame(swipeRafRef.current);
       swipeRafRef.current = requestAnimationFrame(() => {
         swipeRafRef.current = null;
         if (mainRef.current) {
+          hasMainTransformRef.current = true;
+          mainRef.current.classList.add("is-glass-flipping");
+          coverDragRef.current = p * 0.45;
           mainRef.current.style.transition = "none";
-          mainRef.current.style.transform = `translate3d(${nextDx}px, 0, 0)`;
+          mainRef.current.style.transform = `perspective(1320px) translate3d(${tx}px, 0, ${-absP * 48}px) rotateY(${p * 24}deg) scale(${1 - absP * 0.038})`;
+          mainRef.current.style.opacity = String(Math.max(0.55, 1 - absP * 0.32));
         }
       });
     }
@@ -262,17 +352,15 @@ export default function App() {
     const velocity = Math.abs(rawDx) / elapsed;
     const idx = TAB_ORDER.indexOf(tab);
 
-    const passedThreshold = Math.abs(rawDx) > 60 || (Math.abs(rawDx) > 34 && velocity > 0.32);
+    const passedThreshold = Math.abs(rawDx) > 58 || (Math.abs(rawDx) > 32 && velocity > 0.3);
     if (!passedThreshold) {
       clearMainTransform(true);
       return;
     }
 
     if (rawDx < 0 && idx < TAB_ORDER.length - 1) {
-      clearMainTransform(false);
       switchTab(TAB_ORDER[idx + 1], "right");
     } else if (rawDx > 0 && idx > 0) {
-      clearMainTransform(false);
       switchTab(TAB_ORDER[idx - 1], "left");
     } else {
       clearMainTransform(true);
@@ -281,18 +369,29 @@ export default function App() {
 
   const tabAnimClass =
     tabAnimDir === "right"
-      ? "anim-tab-right"
+      ? "tab-glass-right"
       : tabAnimDir === "left"
-      ? "anim-tab-left"
+      ? "tab-glass-left"
       : "";
 
   return (
     <div className="swiss-canvas">
-      {/* Persistent 120fps Interactive WebGL Fluid Background (Cover <-> Main Ambient + Click Ripples) */}
+      {/* Persistent 120fps Interactive WebGL Fluid Background (Cover <-> Main Ambient + Gentle Local Drift) */}
       <FluidBackdrop
         mode={showCover ? "cover" : "ambient"}
         dragOffsetRef={coverDragRef}
       />
+
+      {/* Specular Crystal Glare Sweep during 3D Tab Glass Flip */}
+      {!showCover && flipSheen && (
+        <div
+          key={flipSheen.key}
+          aria-hidden="true"
+          className={`glass-flip-sheen ${
+            flipSheen.dir === "right" ? "glass-flip-sheen-right" : "glass-flip-sheen-left"
+          }`}
+        />
+      )}
 
       {/* Iridescent Liquid Glass Cover (shares persistent WebGL fluid underneath with zero flash) */}
       {showCover ? (
@@ -311,7 +410,7 @@ export default function App() {
             />
           </div>
 
-          {/* Main Centered Liquid Glass Shell */}
+          {/* Main Centered Liquid Glass Shell with 3D Optical Glass Flip Tab Switching */}
           <main
             ref={mainRef}
             onTouchStart={onTouchStart}
@@ -355,9 +454,9 @@ export default function App() {
 
           {/* Apple iOS 26 Floating Capsule Navigation Dock */}
           <BottomNav
-            tab={tab}
+            tab={navTab}
             onChange={(next) => {
-              const fromIdx = TAB_ORDER.indexOf(tab);
+              const fromIdx = TAB_ORDER.indexOf(navTab);
               const toIdx = TAB_ORDER.indexOf(next);
               switchTab(next, toIdx > fromIdx ? "right" : toIdx < fromIdx ? "left" : null);
             }}
