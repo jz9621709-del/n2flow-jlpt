@@ -10,11 +10,10 @@ void main() {
 `;
 
 // Persistent Unified Iridescent Fluid Shader (Cover <-> Main Ambient)
-// Features:
-//  - Smooth morphing between vibrant Cover mode (u_ambient = 0.0) and airy Liquid Glass Main mode (u_ambient = 1.0)
-//  - Up to 6 simultaneous physical fluid interference ripples triggered at exact user click/tap coordinates
-//  - Subtle desktop cursor wake perturbation (u_pointer)
-//  - Aspect-normalized UV mapping + <=400px GPU buffer + blue-noise dithering -> 120fps, zero flicker, <0.6 MB VRAM
+// Click/tap perturbation is intentionally organic and understated:
+// instead of loud circular sonar rings, each touch creates a soft feathered
+// local thermal/flow pocket that subtly accelerates local fluid motion,
+// curls the silk currents gently, and shifts local gradient hues before dissolving.
 const FRAG_SRC = `
 precision mediump float;
 
@@ -51,11 +50,11 @@ vec2 warp(vec2 p, float t) {
   return q;
 }
 
-vec3 prismAccent(float seed) {
-  vec3 c0 = vec3(0.969, 0.294, 0.447); // rose coral
-  vec3 c1 = vec3(0.580, 0.365, 0.965); // orchid violet
-  vec3 c2 = vec3(0.184, 0.435, 0.961); // electric cobalt
-  vec3 c3 = vec3(0.055, 0.745, 0.845); // aqua cyan
+vec3 prismTint(float seed) {
+  vec3 c0 = vec3(0.969, 0.340, 0.490); // soft rose coral
+  vec3 c1 = vec3(0.620, 0.430, 0.965); // soft orchid violet
+  vec3 c2 = vec3(0.240, 0.520, 0.965); // soft sky cobalt
+  vec3 c3 = vec3(0.140, 0.780, 0.865); // soft aqua mint
   float s = fract(seed) * 4.0;
   if (s < 1.0) return mix(c0, c1, s);
   if (s < 2.0) return mix(c1, c2, s - 1.0);
@@ -68,57 +67,59 @@ void main() {
   float normAspect = mix(1.0, aspect, 0.34);
   vec2 p = (v_uv - 0.5) * vec2(normAspect * 2.0, 2.0);
 
-  // Subtle interactive click/tap fluid wave interference across 6 active ripple slots
-  vec2 rippleDisp = vec2(0.0);
-  vec3 rippleGlow = vec3(0.0);
-  float rippleHighlight = 0.0;
+  // Organic local perturbation accumulator (zero hard circular rings):
+  //  - localSwirl: gentle vortex curl & drift in the silk coordinates
+  //  - localFlowBoost: accelerates the fluid phase smoothly inside the touched pocket
+  //  - localColorWash: soft, feathered pastel hue shift that blooms & melts away
+  vec2 localSwirl = vec2(0.0);
+  float localFlowBoost = 0.0;
+  vec3 localColorWash = vec3(0.0);
+  float localColorWeight = 0.0;
 
   for (int i = 0; i < 6; i++) {
     vec4 rp = u_ripples[i];
     float age = u_time - rp.z;
-    if (rp.z > 0.0 && age >= 0.0 && age < 2.8) {
+    if (rp.z > 0.0 && age >= 0.0 && age < 3.6) {
+      // Smooth slow bloom-in & long silk dissolve (no sudden flash)
+      float life = smoothstep(0.0, 0.42, age) * exp(-age * 0.88);
       vec2 delta = (v_uv - rp.xy) * vec2(aspect, 1.0);
-      float dist = length(delta);
-      vec2 dir = delta / max(dist, 0.0008);
 
-      // Smoothly decelerating expanding fluid shockwave front
-      float radius = 0.015 + pow(age, 0.76) * 0.58;
-      float band = dist - radius;
-      float env = exp(-band * band * 42.0) * exp(-age * 1.25);
+      // Gently drifting, slowly broadening organic cloud pocket
+      vec2 drift = vec2(sin(rp.w * 6.283 + age * 0.6), cos(rp.w * 6.283 - age * 0.5)) * age * 0.032;
+      vec2 d = delta - drift;
+      float spread = 0.24 + age * 0.075;
+      float cloud = exp(-dot(d, d) / (2.0 * spread * spread)) * life;
 
-      // Secondary trailing harmonic ripple for authentic liquid interference
-      float band2 = dist - max(0.0, radius - 0.11);
-      float env2 = exp(-band2 * band2 * 64.0) * exp(-age * 1.65) * 0.55;
+      // Subtle tangent curl + outward thermal drift (feels like brushing liquid silk)
+      float spinDir = mod(float(i), 2.0) < 0.5 ? 1.0 : -1.0;
+      vec2 tangent = vec2(-d.y, d.x) * spinDir;
+      localSwirl += (tangent * 0.55 + d * 0.22) * cloud;
+      localFlowBoost += cloud * 0.95;
 
-      float wave = sin(band * 24.0) * env + sin(band2 * 30.0) * env2;
-      rippleDisp += dir * wave * 0.34;
-
-      // Chromatic dispersion ring along the expanding fluid crest
-      float crest = smoothstep(-0.15, 0.95, cos(band * 16.0)) * env;
-      float coreFlash = exp(-dist * dist * 24.0) * exp(-age * 3.8) * 0.65;
-      vec3 hue = prismAccent(rp.w + dist * 0.45);
-      rippleGlow += hue * (crest * 0.62 + coreFlash * 0.48);
-      rippleHighlight += crest * 0.45 + env2 * 0.25;
+      // Soft local gradient hue bloom
+      vec3 tint = prismTint(rp.w + 0.15 * sin(u_time * 0.4));
+      localColorWash += tint * cloud;
+      localColorWeight += cloud;
     }
   }
 
-  // Gentle cursor wake distortion on desktop hover/move
+  // Feather-light desktop pointer wake: tiny local speed-up & curl only
   if (u_pointer.z > 0.005) {
     vec2 pd = (v_uv - u_pointer.xy) * vec2(aspect, 1.0);
-    float pDist = length(pd);
-    float pEnv = exp(-pDist * pDist * 9.5) * u_pointer.z;
-    vec2 pDir = pd / max(pDist, 0.001);
-    rippleDisp += pDir * sin(pDist * 14.0 - u_time * 3.2) * pEnv * 0.09;
-    rippleGlow += prismAccent(u_time * 0.08 + pDist) * pEnv * 0.16;
+    float pCloud = exp(-dot(pd, pd) / (2.0 * 0.22 * 0.22)) * u_pointer.z;
+    localSwirl += vec2(-pd.y, pd.x) * pCloud * 0.16;
+    localFlowBoost += pCloud * 0.35;
+    localColorWash += prismTint(u_time * 0.06 + 0.2) * pCloud * 0.32;
+    localColorWeight += pCloud * 0.32;
   }
 
-  // Cover drag light sweep + click ripple distortion directly warp the flowing liquid field
+  // Apply cover drag + organic local swirl into liquid coordinates
   p = p * rot(u_drag * 0.14);
   p.x -= u_drag * 0.36;
-  p += rippleDisp;
+  p += localSwirl;
 
-  // Ambient main-screen flows at a calm, serene cadence; cover flows slightly livelier
-  float t = u_time * mix(1.0, 0.82, u_ambient);
+  // Local flow velocity acceleration (touched region flows subtly quicker & silkier)
+  float t = u_time * mix(1.0, 0.82, u_ambient) + localFlowBoost;
   vec2 w1 = warp(p * 0.88, t * 0.78);
   vec2 w2 = warp(p * 1.12 + vec2(1.4, -0.9), t * 0.68 + 1.8);
 
@@ -135,7 +136,7 @@ void main() {
   float mPeach  = exp(-dot(w1 - cPeachPos,  w1 - cPeachPos)  * 1.25);
 
   vec2 diag = w1 * rot(-0.55);
-  float ribbon = 0.5 + 0.5 * sin(diag.y * 2.4 + diag.x * 0.9 - t * 0.65 + rippleHighlight * 3.2);
+  float ribbon = 0.5 + 0.5 * sin(diag.y * 2.4 + diag.x * 0.9 - t * 0.65);
   ribbon = smoothstep(0.18, 0.95, ribbon);
 
   vec3 basePearl = mix(vec3(0.945, 0.957, 0.996), vec3(0.949, 0.957, 0.976), u_ambient);
@@ -145,7 +146,6 @@ void main() {
   vec3 cViolet   = vec3(0.580, 0.365, 0.965);
   vec3 cAqua     = vec3(0.094, 0.761, 0.859);
 
-  // Calibrated intensity: vivid on cover (1.0), airy luminous pastel behind main Liquid Glass cards (0.42)
   float strength = mix(1.0, 0.40, u_ambient);
 
   vec3 col = basePearl;
@@ -155,15 +155,18 @@ void main() {
   col = mix(col, cViolet, clamp(mViolet * 0.68 * strength, 0.0, 0.76));
   col = mix(col, cAqua,   clamp(mAqua   * 0.70 * strength, 0.0, 0.78));
 
-  // Blend interactive click interference color ripples + pearlescent caustic crest
-  float rippleMix = mix(0.45, 0.58, u_ambient);
-  col = mix(col, clamp(rippleGlow / max(0.35, length(rippleGlow)), 0.0, 1.0), clamp(length(rippleGlow) * rippleMix, 0.0, 0.48));
-  col = mix(col, vec3(1.0, 0.995, 1.0), clamp(ribbon * mix(0.22, 0.14, u_ambient) + rippleHighlight * 0.28, 0.0, 0.42));
+  // Whisper-soft local chromatic hue shift (capped delicately at <=18% blend so it feels completely natural)
+  if (localColorWeight > 0.001) {
+    vec3 avgTint = localColorWash / localColorWeight;
+    float tintStrength = clamp(localColorWeight * mix(0.14, 0.19, u_ambient), 0.0, 0.20);
+    col = mix(col, avgTint, tintStrength);
+  }
+
+  col = mix(col, vec3(1.0, 0.995, 1.0), ribbon * mix(0.22, 0.14, u_ambient));
 
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(lum), col, mix(1.12, 1.16, u_ambient));
+  col = mix(vec3(lum), col, mix(1.12, 1.15, u_ambient));
 
-  // Blue-noise dither eliminates 8-bit gradient banding on mobile screens
   float dither = (hash21(gl_FragCoord.xy + fract(u_time)) - 0.5) / 255.0;
   col += dither;
 
@@ -184,6 +187,12 @@ function compileShader(gl: WebGLRenderingContext, type: number, src: string): We
 }
 
 const MAX_RIPPLES = 6;
+const FALLBACK_HUES = [
+  "247, 87, 125",
+  "158, 110, 246",
+  "61, 133, 246",
+  "36, 199, 221",
+];
 
 export function FluidBackdrop({
   mode = "cover",
@@ -207,13 +216,11 @@ export function FluidBackdrop({
 
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
-    // 6-slot ripple ring buffer: [uvX, uvY, startTime, hueSeed] * 6
     const rippleData = new Float32Array(MAX_RIPPLES * 4);
     let rippleCursor = 0;
     let hueCounter = 0.12;
     let currentTime = 0;
 
-    // Smooth pointer wake state (desktop mouse hover/move)
     const pointerTarget = { x: 0.5, y: 0.5, energy: 0 };
     const pointerSmooth = { x: 0.5, y: 0.5, energy: 0 };
 
@@ -228,7 +235,7 @@ export function FluidBackdrop({
       rippleData[base] = uvX;
       rippleData[base + 1] = uvY;
       rippleData[base + 2] = Math.max(0.01, currentTime);
-      hueCounter = (hueCounter + 0.27) % 1;
+      hueCounter = (hueCounter + 0.29) % 1;
       rippleData[base + 3] = hueCounter;
       rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
     };
@@ -331,9 +338,9 @@ export function FluidBackdrop({
             smoothDrag += (targetDrag - smoothDrag) * 0.14;
             smoothAmbient += (targetAmbientRef.current - smoothAmbient) * 0.085;
 
-            pointerSmooth.x += (pointerTarget.x - pointerSmooth.x) * 0.1;
-            pointerSmooth.y += (pointerTarget.y - pointerSmooth.y) * 0.1;
-            pointerSmooth.energy += (pointerTarget.energy - pointerSmooth.energy) * 0.08;
+            pointerSmooth.x += (pointerTarget.x - pointerSmooth.x) * 0.08;
+            pointerSmooth.y += (pointerTarget.y - pointerSmooth.y) * 0.08;
+            pointerSmooth.energy += (pointerTarget.energy - pointerSmooth.energy) * 0.06;
             pointerTarget.energy *= 0.94;
 
             gl.uniform1f(locTime, currentTime);
@@ -394,7 +401,7 @@ export function FluidBackdrop({
       }
     }
 
-    // Lightweight Canvas 2D colorful fluid + interactive click ripple fallback
+    // Lightweight Canvas 2D colorful fluid + soft Gaussian local color-bloom fallback
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) {
       return () => {
@@ -467,21 +474,24 @@ export function FluidBackdrop({
         ctx.fillRect(0, 0, w, h);
       }
 
-      // Draw expanding click interference rings in 2D fallback
+      // Soft feathered local color-bloom cloud on click (zero harsh rings)
       for (let i = 0; i < MAX_RIPPLES; i++) {
         const base = i * 4;
         const st = rippleData[base + 2];
         const age = currentTime - st;
-        if (st > 0 && age >= 0 && age < 2.4) {
+        if (st > 0 && age >= 0 && age < 3.4) {
           const rx = rippleData[base] * w;
           const ry = (1 - rippleData[base + 1]) * h;
-          const rad = diag * (0.04 + Math.pow(age, 0.78) * 0.55);
-          const a = Math.max(0, Math.exp(-age * 1.4) * 0.32);
-          ctx.beginPath();
-          ctx.arc(rx, ry, rad, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(99, 102, 241, ${a.toFixed(3)})`;
-          ctx.lineWidth = Math.max(2, diag * 0.035);
-          ctx.stroke();
+          const rad = diag * (0.22 + age * 0.06);
+          const fadeIn = Math.min(1, age / 0.42);
+          const a = Math.max(0, fadeIn * Math.exp(-age * 0.88) * 0.18);
+          const rgb = FALLBACK_HUES[i % FALLBACK_HUES.length];
+          const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+          g.addColorStop(0, `rgba(${rgb}, ${a.toFixed(3)})`);
+          g.addColorStop(0.55, `rgba(${rgb}, ${(a * 0.35).toFixed(3)})`);
+          g.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
         }
       }
 
@@ -495,9 +505,9 @@ export function FluidBackdrop({
     return () => {
       disposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize2d);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("resize", resize2d);
     };
   }, [dragOffsetRef]);
 
