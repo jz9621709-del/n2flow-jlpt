@@ -1,0 +1,2106 @@
+[
+  {
+    "id": 1,
+    "book": "初级上",
+    "bookLesson": 1,
+    "level": "N5",
+    "title": "判断句入门：です・ではありません",
+    "grammar": [
+      "名詞＋です／ではありません",
+      "か（疑问）",
+      "の（所属）"
+    ],
+    "milestone": false,
+    "unit": 1,
+    "fallbackVocab": [
+      {
+        "kanji": "日本人",
+        "kana": "にほんじん",
+        "cn": "日本人",
+        "pos": "名"
+      },
+      {
+        "kanji": "学生",
+        "kana": "がくせい",
+        "cn": "学生",
+        "pos": "名"
+      },
+      {
+        "kanji": "先生",
+        "kana": "せんせい",
+        "cn": "老师",
+        "pos": "名"
+      },
+      {
+        "kanji": "会社員",
+        "kana": "かいしゃいん",
+        "cn": "公司职员",
+        "pos": "名"
+      },
+      {
+        "kanji": "中国",
+        "kana": "ちゅうごく",
+        "cn": "中国",
+        "pos": "名"
+      },
+      {
+        "kanji": "韓国",
+        "kana": "かんこく",
+        "cn": "韩国",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "book": "初级上",
+    "bookLesson": 2,
+    "level": "N5",
+    "title": "指示代词：これ・それ・あれ",
+    "grammar": [
+      "これ／それ／あれ／どれ",
+      "この＋名詞",
+      "そうですか（应答）"
+    ],
+    "milestone": false,
+    "unit": 1,
+    "fallbackVocab": [
+      {
+        "kanji": "本",
+        "kana": "ほん",
+        "cn": "书",
+        "pos": "名"
+      },
+      {
+        "kanji": "鉛筆",
+        "kana": "えんぴつ",
+        "cn": "铅笔",
+        "pos": "名"
+      },
+      {
+        "kanji": "傘",
+        "kana": "かさ",
+        "cn": "伞",
+        "pos": "名"
+      },
+      {
+        "kanji": "鍵",
+        "kana": "かぎ",
+        "cn": "钥匙",
+        "pos": "名"
+      },
+      {
+        "kanji": "時計",
+        "kana": "とけい",
+        "cn": "钟表",
+        "pos": "名"
+      },
+      {
+        "kanji": "車",
+        "kana": "くるま",
+        "cn": "车",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "book": "初级上",
+    "bookLesson": 3,
+    "level": "N5",
+    "title": "场所指示：ここ・そこ・あそこ",
+    "grammar": [
+      "ここ／そこ／あそこ／どこ",
+      "こちら（丁宁）",
+      "～は～ですか"
+    ],
+    "milestone": false,
+    "unit": 1,
+    "fallbackVocab": [
+      {
+        "kanji": "駅",
+        "kana": "えき",
+        "cn": "车站",
+        "pos": "名"
+      },
+      {
+        "kanji": "銀行",
+        "kana": "ぎんこう",
+        "cn": "银行",
+        "pos": "名"
+      },
+      {
+        "kanji": "図書館",
+        "kana": "としょかん",
+        "cn": "图书馆",
+        "pos": "名"
+      },
+      {
+        "kanji": "郵便局",
+        "kana": "ゆうびんきょく",
+        "cn": "邮局",
+        "pos": "名"
+      },
+      {
+        "kanji": "映画館",
+        "kana": "えいがかん",
+        "cn": "电影院",
+        "pos": "名"
+      },
+      {
+        "kanji": "デパート",
+        "kana": "デパート",
+        "cn": "百货商店",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "book": "初级上",
+    "bookLesson": 4,
+    "level": "N5",
+    "title": "存在句：あります・います",
+    "grammar": [
+      "名詞＋が あります／います",
+      "位置名词（上／下／前／後ろ）",
+      "～に～があります"
+    ],
+    "milestone": false,
+    "unit": 1,
+    "fallbackVocab": [
+      {
+        "kanji": "部屋",
+        "kana": "へや",
+        "cn": "房间",
+        "pos": "名"
+      },
+      {
+        "kanji": "机",
+        "kana": "つくえ",
+        "cn": "桌子",
+        "pos": "名"
+      },
+      {
+        "kanji": "椅子",
+        "kana": "いす",
+        "cn": "椅子",
+        "pos": "名"
+      },
+      {
+        "kanji": "冷蔵庫",
+        "kana": "れいぞうこ",
+        "cn": "冰箱",
+        "pos": "名"
+      },
+      {
+        "kanji": "庭",
+        "kana": "にわ",
+        "cn": "院子",
+        "pos": "名"
+      },
+      {
+        "kanji": "犬",
+        "kana": "いぬ",
+        "cn": "狗",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "book": "初级上",
+    "bookLesson": 5,
+    "level": "N5",
+    "title": "时间表达与动词ます形",
+    "grammar": [
+      "時間＋に",
+      "動詞ます形",
+      "～へ行きます",
+      "～から～まで"
+    ],
+    "milestone": false,
+    "unit": 2,
+    "fallbackVocab": [
+      {
+        "kanji": "起きる",
+        "kana": "おきる",
+        "cn": "起床",
+        "pos": "動II"
+      },
+      {
+        "kanji": "寝る",
+        "kana": "ねる",
+        "cn": "睡觉",
+        "pos": "動II"
+      },
+      {
+        "kanji": "働く",
+        "kana": "はたらく",
+        "cn": "工作",
+        "pos": "動I"
+      },
+      {
+        "kanji": "休む",
+        "kana": "やすむ",
+        "cn": "休息",
+        "pos": "動I"
+      },
+      {
+        "kanji": "始まる",
+        "kana": "はじまる",
+        "cn": "开始",
+        "pos": "動I"
+      },
+      {
+        "kanji": "終わる",
+        "kana": "おわる",
+        "cn": "结束",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "book": "初级上",
+    "bookLesson": 6,
+    "level": "N5",
+    "title": "を・で・から：动作与起点",
+    "grammar": [
+      "名詞＋を＋動詞",
+      "場所＋で",
+      "から／まで"
+    ],
+    "milestone": false,
+    "unit": 2,
+    "fallbackVocab": [
+      {
+        "kanji": "行く",
+        "kana": "いく",
+        "cn": "去",
+        "pos": "動I"
+      },
+      {
+        "kanji": "来る",
+        "kana": "くる",
+        "cn": "来",
+        "pos": "動III"
+      },
+      {
+        "kanji": "帰る",
+        "kana": "かえる",
+        "cn": "回去",
+        "pos": "動I"
+      },
+      {
+        "kanji": "電車",
+        "kana": "でんしゃ",
+        "cn": "电车",
+        "pos": "名"
+      },
+      {
+        "kanji": "飛行機",
+        "kana": "ひこうき",
+        "cn": "飞机",
+        "pos": "名"
+      },
+      {
+        "kanji": "地下鉄",
+        "kana": "ちかてつ",
+        "cn": "地铁",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "book": "初级上",
+    "bookLesson": 7,
+    "level": "N5",
+    "title": "手段与对象：で・に・も",
+    "grammar": [
+      "道具＋で",
+      "人＋に（对象）",
+      "も（兼提）"
+    ],
+    "milestone": false,
+    "unit": 2,
+    "fallbackVocab": [
+      {
+        "kanji": "食べる",
+        "kana": "たべる",
+        "cn": "吃",
+        "pos": "動II"
+      },
+      {
+        "kanji": "飲む",
+        "kana": "のむ",
+        "cn": "喝",
+        "pos": "動I"
+      },
+      {
+        "kanji": "買う",
+        "kana": "かう",
+        "cn": "买",
+        "pos": "動I"
+      },
+      {
+        "kanji": "書く",
+        "kana": "かく",
+        "cn": "写",
+        "pos": "動I"
+      },
+      {
+        "kanji": "吸う",
+        "kana": "すう",
+        "cn": "吸（烟）",
+        "pos": "動I"
+      },
+      {
+        "kanji": "使う",
+        "kana": "つかう",
+        "cn": "使用",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "book": "初级上",
+    "bookLesson": 8,
+    "level": "N5",
+    "title": "形容词基础：イ形与ナ形",
+    "grammar": [
+      "イ形容詞 现在肯定/否定",
+      "ナ形容詞 现在肯定/否定",
+      "とても／あまり"
+    ],
+    "milestone": false,
+    "unit": 2,
+    "fallbackVocab": [
+      {
+        "kanji": "大きい",
+        "kana": "おおきい",
+        "cn": "大",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "小さい",
+        "kana": "ちいさい",
+        "cn": "小",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "高い",
+        "kana": "たかい",
+        "cn": "高／贵",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "安い",
+        "kana": "やすい",
+        "cn": "便宜",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "新しい",
+        "kana": "あたらしい",
+        "cn": "新",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "古い",
+        "kana": "ふるい",
+        "cn": "旧",
+        "pos": "イ形"
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "book": "初级上",
+    "bookLesson": 9,
+    "level": "N5",
+    "title": "形容词应用：喜好与能力",
+    "grammar": [
+      "名詞＋が 好き／上手／わかる",
+      "形容詞＋名詞",
+      "から（原因）"
+    ],
+    "milestone": false,
+    "unit": 3,
+    "fallbackVocab": [
+      {
+        "kanji": "好き",
+        "kana": "すき",
+        "cn": "喜欢",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "嫌い",
+        "kana": "きらい",
+        "cn": "讨厌",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "上手",
+        "kana": "じょうず",
+        "cn": "擅长",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "下手",
+        "kana": "へた",
+        "cn": "不擅长",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "分かる",
+        "kana": "わかる",
+        "cn": "明白",
+        "pos": "動I"
+      },
+      {
+        "kanji": "料理",
+        "kana": "りょうり",
+        "cn": "菜／烹饪",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "book": "初级上",
+    "bookLesson": 10,
+    "level": "N5",
+    "title": "位置关系与量词基础",
+    "grammar": [
+      "～の中／上／隣",
+      "数量词＋動詞",
+      "どのくらい"
+    ],
+    "milestone": false,
+    "unit": 3,
+    "fallbackVocab": [
+      {
+        "kanji": "上",
+        "kana": "うえ",
+        "cn": "上面",
+        "pos": "名"
+      },
+      {
+        "kanji": "下",
+        "kana": "した",
+        "cn": "下面",
+        "pos": "名"
+      },
+      {
+        "kanji": "前",
+        "kana": "まえ",
+        "cn": "前面",
+        "pos": "名"
+      },
+      {
+        "kanji": "後ろ",
+        "kana": "うしろ",
+        "cn": "后面",
+        "pos": "名"
+      },
+      {
+        "kanji": "隣",
+        "kana": "となり",
+        "cn": "旁边",
+        "pos": "名"
+      },
+      {
+        "kanji": "間",
+        "kana": "あいだ",
+        "cn": "之间",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "book": "初级上",
+    "bookLesson": 11,
+    "level": "N5",
+    "title": "量词与频率副词",
+    "grammar": [
+      "数量词：～回／～人／～枚／～本／～台",
+      "だけ／しか～ない／も",
+      "频率副词阶梯：いつも＞よく＞ときどき＞たまに＞あまり～ない＞ぜんぜん～ない",
+      "ぐらい／くらい（大约）"
+    ],
+    "milestone": false,
+    "unit": 3,
+    "fallbackVocab": [
+      {
+        "kanji": "数える",
+        "kana": "かぞえる",
+        "cn": "数、计数",
+        "pos": "動I"
+      },
+      {
+        "kanji": "枚",
+        "kana": "まい",
+        "cn": "张、枚（扁平物）",
+        "pos": "量词"
+      },
+      {
+        "kanji": "台",
+        "kana": "だい",
+        "cn": "台（机械车辆）",
+        "pos": "量词"
+      },
+      {
+        "kanji": "ときどき",
+        "kana": "ときどき",
+        "cn": "有时、偶尔",
+        "pos": "副"
+      },
+      {
+        "kanji": "たまに",
+        "kana": "たまに",
+        "cn": "偶尔",
+        "pos": "副"
+      },
+      {
+        "kanji": "全然",
+        "kana": "ぜんぜん",
+        "cn": "完全（不）～",
+        "pos": "副"
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "book": "初级上",
+    "bookLesson": 12,
+    "level": "N5",
+    "title": "形容词过去式与比较句",
+    "grammar": [
+      "イ形过去：～かった／～くなかった",
+      "ナ形过去：～だった／～ではなかった",
+      "AはBより～です",
+      "AよりBのほうが～／AはBほど～ない",
+      "～で一番～"
+    ],
+    "milestone": false,
+    "unit": 3,
+    "fallbackVocab": [
+      {
+        "kanji": "季節",
+        "kana": "きせつ",
+        "cn": "季节",
+        "pos": "名"
+      },
+      {
+        "kanji": "涼しい",
+        "kana": "すずしい",
+        "cn": "凉爽",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "簡単",
+        "kana": "かんたん",
+        "cn": "简单",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "同じ",
+        "kana": "おなじ",
+        "cn": "相同",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "一番",
+        "kana": "いちばん",
+        "cn": "最、第一",
+        "pos": "副"
+      },
+      {
+        "kanji": "比べる",
+        "kana": "くらべる",
+        "cn": "比较",
+        "pos": "動II"
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "book": "初级上",
+    "bookLesson": 13,
+    "level": "N5",
+    "title": "愿望たい・ほしい与移动目的",
+    "grammar": [
+      "動詞ます形＋たいです",
+      "名詞＋が ほしいです",
+      "～へ＋（動詞ます形／名詞）＋に行きます（目的）",
+      "～ましょうか（提议）"
+    ],
+    "milestone": false,
+    "unit": 4,
+    "fallbackVocab": [
+      {
+        "kanji": "欲しい",
+        "kana": "ほしい",
+        "cn": "想要",
+        "pos": "イ形"
+      },
+      {
+        "kanji": "旅行",
+        "kana": "りょこう",
+        "cn": "旅行",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "送る",
+        "kana": "おくる",
+        "cn": "寄送",
+        "pos": "動I"
+      },
+      {
+        "kanji": "迎える",
+        "kana": "むかえる",
+        "cn": "迎接",
+        "pos": "動II"
+      },
+      {
+        "kanji": "釣り",
+        "kana": "つり",
+        "cn": "钓鱼",
+        "pos": "名"
+      },
+      {
+        "kanji": "祈る",
+        "kana": "いのる",
+        "cn": "祈祷、祝愿",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "book": "初级上",
+    "bookLesson": 14,
+    "level": "N5",
+    "title": "动词て形变形与先后顺序",
+    "grammar": [
+      "て形三类变形规则（書く→書いて／食べる→食べて／する→して）",
+      "～てください（请求）",
+      "～ています（进行）",
+      "～てから（先后顺序）",
+      "～てもいい／てはいけません"
+    ],
+    "milestone": true,
+    "unit": 4,
+    "fallbackVocab": [
+      {
+        "kanji": "急ぐ",
+        "kana": "いそぐ",
+        "cn": "着急、赶快",
+        "pos": "動I"
+      },
+      {
+        "kanji": "待つ",
+        "kana": "まつ",
+        "cn": "等待",
+        "pos": "動I"
+      },
+      {
+        "kanji": "話す",
+        "kana": "はなす",
+        "cn": "说、谈",
+        "pos": "動I"
+      },
+      {
+        "kanji": "消す",
+        "kana": "けす",
+        "cn": "关闭、消除",
+        "pos": "動I"
+      },
+      {
+        "kanji": "開ける",
+        "kana": "あける",
+        "cn": "打开",
+        "pos": "動II"
+      },
+      {
+        "kanji": "教える",
+        "kana": "おしえる",
+        "cn": "教、告诉",
+        "pos": "動II"
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "book": "初级上",
+    "bookLesson": 15,
+    "level": "N5",
+    "title": "て形的许可・禁止与状态持续",
+    "grammar": [
+      "～てもいいです（许可）",
+      "～てはいけません（禁止）",
+      "～ています（结果状态的持续）",
+      "～ておきます（事先准备）"
+    ],
+    "milestone": false,
+    "unit": 4,
+    "fallbackVocab": [
+      {
+        "kanji": "座る",
+        "kana": "すわる",
+        "cn": "坐",
+        "pos": "動I"
+      },
+      {
+        "kanji": "立つ",
+        "kana": "たつ",
+        "cn": "站",
+        "pos": "動I"
+      },
+      {
+        "kanji": "入る",
+        "kana": "はいる",
+        "cn": "进入",
+        "pos": "動I"
+      },
+      {
+        "kanji": "使う",
+        "kana": "つかう",
+        "cn": "使用",
+        "pos": "動I"
+      },
+      {
+        "kanji": "準備",
+        "kana": "じゅんび",
+        "cn": "准备",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "禁煙",
+        "kana": "きんえん",
+        "cn": "禁烟",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "book": "初级上",
+    "bookLesson": 16,
+    "level": "N5",
+    "title": "て形的并列・原因与授受",
+    "grammar": [
+      "～て、～（并列／原因）",
+      "～てあげます／てもらいます／てくれます",
+      "～てしまいます（完成・遗憾）",
+      "～てあります（状态存续）"
+    ],
+    "milestone": false,
+    "unit": 4,
+    "fallbackVocab": [
+      {
+        "kanji": "手伝う",
+        "kana": "てつだう",
+        "cn": "帮忙",
+        "pos": "動I"
+      },
+      {
+        "kanji": "貸す",
+        "kana": "かす",
+        "cn": "借出",
+        "pos": "動I"
+      },
+      {
+        "kanji": "借りる",
+        "kana": "かりる",
+        "cn": "借入",
+        "pos": "動II"
+      },
+      {
+        "kanji": "案内",
+        "kana": "あんない",
+        "cn": "引导、陪同",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "運ぶ",
+        "kana": "はこぶ",
+        "cn": "搬运",
+        "pos": "動I"
+      },
+      {
+        "kanji": "教わる",
+        "kana": "おそわる",
+        "cn": "受教、学到",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "book": "初级上",
+    "bookLesson": 17,
+    "level": "N5",
+    "title": "ない形与义务表达",
+    "grammar": [
+      "ない形变形规则",
+      "～ないでください",
+      "～なければなりません（必须）",
+      "～なくてもいいです（不必）"
+    ],
+    "milestone": false,
+    "unit": 5,
+    "fallbackVocab": [
+      {
+        "kanji": "忘れる",
+        "kana": "わすれる",
+        "cn": "忘记",
+        "pos": "動II"
+      },
+      {
+        "kanji": "心配",
+        "kana": "しんぱい",
+        "cn": "担心",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "無理",
+        "kana": "むり",
+        "cn": "勉强、不可能",
+        "pos": "ナ形"
+      },
+      {
+        "kanji": "規則",
+        "kana": "きそく",
+        "cn": "规则",
+        "pos": "名"
+      },
+      {
+        "kanji": "遅刻",
+        "kana": "ちこく",
+        "cn": "迟到",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "痩せる",
+        "kana": "やせる",
+        "cn": "变瘦",
+        "pos": "動II"
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "book": "初级上",
+    "bookLesson": 18,
+    "level": "N5",
+    "title": "可能表达与名词修饰",
+    "grammar": [
+      "～ことができます（能够）",
+      "可能动词（五段え段＋る）",
+      "～前に（之前）",
+      "基本形＋名詞（名词修饰）"
+    ],
+    "milestone": false,
+    "unit": 5,
+    "fallbackVocab": [
+      {
+        "kanji": "出来る",
+        "kana": "できる",
+        "cn": "能、会",
+        "pos": "動II"
+      },
+      {
+        "kanji": "泳ぐ",
+        "kana": "およぐ",
+        "cn": "游泳",
+        "pos": "動I"
+      },
+      {
+        "kanji": "弾く",
+        "kana": "ひく",
+        "cn": "弹奏",
+        "pos": "動I"
+      },
+      {
+        "kanji": "運転",
+        "kana": "うんてん",
+        "cn": "驾驶",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "趣味",
+        "kana": "しゅみ",
+        "cn": "爱好",
+        "pos": "名"
+      },
+      {
+        "kanji": "習う",
+        "kana": "ならう",
+        "cn": "学习（技艺）",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "book": "初级上",
+    "bookLesson": 19,
+    "level": "N5",
+    "title": "ない形的活用关口：禁止・义务・建议",
+    "grammar": [
+      "ない形总复习（四类动词）",
+      "～ないほうがいいです（建议别）",
+      "～ないと（假定・必须）",
+      "～なくて／ないで 的区别"
+    ],
+    "milestone": true,
+    "unit": 5,
+    "fallbackVocab": [
+      {
+        "kanji": "治る",
+        "kana": "なおる",
+        "cn": "痊愈",
+        "pos": "動I"
+      },
+      {
+        "kanji": "太る",
+        "kana": "ふとる",
+        "cn": "发胖",
+        "pos": "動I"
+      },
+      {
+        "kanji": "我慢",
+        "kana": "がまん",
+        "cn": "忍耐",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "健康",
+        "kana": "けんこう",
+        "cn": "健康",
+        "pos": "名・ナ形"
+      },
+      {
+        "kanji": "諦める",
+        "kana": "あきらめる",
+        "cn": "放弃",
+        "pos": "動II"
+      },
+      {
+        "kanji": "眠い",
+        "kana": "ねむい",
+        "cn": "困倦",
+        "pos": "イ形"
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "book": "初级上",
+    "bookLesson": 20,
+    "level": "N5",
+    "title": "基本形（辞书形）关口：引用与打算",
+    "grammar": [
+      "基本形变形规则（辞书形）",
+      "～と思います／～と言います（引用）",
+      "～つもりです（打算）",
+      "～ことができます 复习"
+    ],
+    "milestone": true,
+    "unit": 5,
+    "fallbackVocab": [
+      {
+        "kanji": "続ける",
+        "kana": "つづける",
+        "cn": "继续",
+        "pos": "動II"
+      },
+      {
+        "kanji": "決める",
+        "kana": "きめる",
+        "cn": "决定",
+        "pos": "動II"
+      },
+      {
+        "kanji": "思う",
+        "kana": "おもう",
+        "cn": "认为、想",
+        "pos": "動I"
+      },
+      {
+        "kanji": "将来",
+        "kana": "しょうらい",
+        "cn": "将来",
+        "pos": "名"
+      },
+      {
+        "kanji": "夢",
+        "kana": "ゆめ",
+        "cn": "梦想",
+        "pos": "名"
+      },
+      {
+        "kanji": "予定",
+        "kana": "よてい",
+        "cn": "预定、计划",
+        "pos": "名・動III"
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "book": "初级上",
+    "bookLesson": 21,
+    "level": "N5",
+    "title": "た形关口：经验与建议",
+    "grammar": [
+      "た形变形规则",
+      "～たことがあります（经验）",
+      "～たほうがいいです（建议）",
+      "～たり～たりします（列举）"
+    ],
+    "milestone": true,
+    "unit": 6,
+    "fallbackVocab": [
+      {
+        "kanji": "経験",
+        "kana": "けいけん",
+        "cn": "经验",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "一度",
+        "kana": "いちど",
+        "cn": "一次",
+        "pos": "名"
+      },
+      {
+        "kanji": "温泉",
+        "kana": "おんせん",
+        "cn": "温泉",
+        "pos": "名"
+      },
+      {
+        "kanji": "写真",
+        "kana": "しゃしん",
+        "cn": "照片",
+        "pos": "名"
+      },
+      {
+        "kanji": "見物",
+        "kana": "けんぶつ",
+        "cn": "参观游览",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "登る",
+        "kana": "のぼる",
+        "cn": "登、爬",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "book": "初级上",
+    "bookLesson": 22,
+    "level": "N5",
+    "title": "推量表达与た形组合",
+    "grammar": [
+      "～でしょう（推测）",
+      "～かもしれません（也许）",
+      "～たら（假定）",
+      "形容词・名词的た形组合"
+    ],
+    "milestone": false,
+    "unit": 6,
+    "fallbackVocab": [
+      {
+        "kanji": "多分",
+        "kana": "たぶん",
+        "cn": "大概",
+        "pos": "副"
+      },
+      {
+        "kanji": "天気",
+        "kana": "てんき",
+        "cn": "天气",
+        "pos": "名"
+      },
+      {
+        "kanji": "降る",
+        "kana": "ふる",
+        "cn": "（雨雪）下",
+        "pos": "動I"
+      },
+      {
+        "kanji": "曇る",
+        "kana": "くもる",
+        "cn": "阴天",
+        "pos": "動I"
+      },
+      {
+        "kanji": "晴れる",
+        "kana": "はれる",
+        "cn": "放晴",
+        "pos": "動II"
+      },
+      {
+        "kanji": "予報",
+        "kana": "よほう",
+        "cn": "预报",
+        "pos": "名"
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "book": "初级上",
+    "bookLesson": 23,
+    "level": "N5",
+    "title": "时间・条件从句：とき・と・ながら",
+    "grammar": [
+      "～とき（……的时候）",
+      "～と（必然条件）",
+      "～ながら（同时进行）",
+      "～たあとで／～てから"
+    ],
+    "milestone": false,
+    "unit": 6,
+    "fallbackVocab": [
+      {
+        "kanji": "時",
+        "kana": "とき",
+        "cn": "时候",
+        "pos": "名"
+      },
+      {
+        "kanji": "歩く",
+        "kana": "あるく",
+        "cn": "走路",
+        "pos": "動I"
+      },
+      {
+        "kanji": "疲れる",
+        "kana": "つかれる",
+        "cn": "疲倦",
+        "pos": "動II"
+      },
+      {
+        "kanji": "途中",
+        "kana": "とちゅう",
+        "cn": "途中",
+        "pos": "名"
+      },
+      {
+        "kanji": "間",
+        "kana": "あいだ",
+        "cn": "期间",
+        "pos": "名"
+      },
+      {
+        "kanji": "空く",
+        "kana": "すく",
+        "cn": "空、饿",
+        "pos": "動I"
+      }
+    ]
+  },
+  {
+    "id": 24,
+    "book": "初级上",
+    "bookLesson": 24,
+    "level": "N5",
+    "title": "初级上总复习：四大变形整合",
+    "grammar": [
+      "て形／ない形／基本形／た形 总整合",
+      "条件表达まとめ（と・たら・ば）",
+      "N5 语法自测与错题回炉"
+    ],
+    "milestone": false,
+    "unit": 6,
+    "fallbackVocab": [
+      {
+        "kanji": "復習",
+        "kana": "ふくしゅう",
+        "cn": "复习",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "確認",
+        "kana": "かくにん",
+        "cn": "确认",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "練習",
+        "kana": "れんしゅう",
+        "cn": "练习",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "頑張る",
+        "kana": "がんばる",
+        "cn": "努力",
+        "pos": "動I"
+      },
+      {
+        "kanji": "合格",
+        "kana": "ごうかく",
+        "cn": "合格",
+        "pos": "名・動III"
+      },
+      {
+        "kanji": "間違える",
+        "kana": "まちがえる",
+        "cn": "弄错",
+        "pos": "動II"
+      }
+    ]
+  },
+  {
+    "id": 25,
+    "book": "初级下",
+    "bookLesson": 1,
+    "level": "N4",
+    "title": "～んです・～ので：说明与原因",
+    "grammar": [
+      "～んです（说明・确认）",
+      "～ので（客观原因）",
+      "～のに（逆接）"
+    ],
+    "milestone": false,
+    "unit": 7,
+    "fallbackVocab": []
+  },
+  {
+    "id": 26,
+    "book": "初级下",
+    "bookLesson": 2,
+    "level": "N4",
+    "title": "请求表达：てくれませんか",
+    "grammar": [
+      "～てくれませんか",
+      "～ていただけませんか",
+      "～てほしい"
+    ],
+    "milestone": false,
+    "unit": 7,
+    "fallbackVocab": []
+  },
+  {
+    "id": 27,
+    "book": "初级下",
+    "bookLesson": 3,
+    "level": "N4",
+    "title": "可能态与ば形假定",
+    "grammar": [
+      "可能态（五段・一段・する・くる）",
+      "～ば（假定形）",
+      "～ば～ほど"
+    ],
+    "milestone": false,
+    "unit": 7,
+    "fallbackVocab": []
+  },
+  {
+    "id": 28,
+    "book": "初级下",
+    "bookLesson": 4,
+    "level": "N4",
+    "title": "并列与列举：し・たり",
+    "grammar": [
+      "～し、～し（并列理由）",
+      "～たり～たり",
+      "～ながら 复习"
+    ],
+    "milestone": false,
+    "unit": 7,
+    "fallbackVocab": []
+  },
+  {
+    "id": 29,
+    "book": "初级下",
+    "bookLesson": 5,
+    "level": "N4",
+    "title": "てしまう・てある 的语感",
+    "grammar": [
+      "～てしまいました（完了・遗憾）",
+      "～てあります（结果状态）",
+      "～ておきます 复习"
+    ],
+    "milestone": false,
+    "unit": 8,
+    "fallbackVocab": []
+  },
+  {
+    "id": 30,
+    "book": "初级下",
+    "bookLesson": 6,
+    "level": "N4",
+    "title": "习惯变化：ようになる・ようにする",
+    "grammar": [
+      "～ようになります（能力・习惯变化）",
+      "～ようにしています（努力保持）",
+      "～ように（目的）"
+    ],
+    "milestone": false,
+    "unit": 8,
+    "fallbackVocab": []
+  },
+  {
+    "id": 31,
+    "book": "初级下",
+    "bookLesson": 7,
+    "level": "N4",
+    "title": "ばかり・ところ 的时态细节",
+    "grammar": [
+      "～たばかり（刚）",
+      "～ところ（正要／正在／刚）",
+      "～ばかりで（净是）"
+    ],
+    "milestone": false,
+    "unit": 8,
+    "fallbackVocab": []
+  },
+  {
+    "id": 32,
+    "book": "初级下",
+    "bookLesson": 8,
+    "level": "N4",
+    "title": "样态与传闻：そうです",
+    "grammar": [
+      "～そうです（样态）",
+      "～そうです（传闻）",
+      "～らしい／～ようです"
+    ],
+    "milestone": false,
+    "unit": 8,
+    "fallbackVocab": []
+  },
+  {
+    "id": 33,
+    "book": "初级下",
+    "bookLesson": 9,
+    "level": "N4",
+    "title": "目的表达：ために・ように",
+    "grammar": [
+      "～ために（目的・原因）",
+      "～ように（目的）",
+      "～のに（用途）"
+    ],
+    "milestone": false,
+    "unit": 9,
+    "fallbackVocab": []
+  },
+  {
+    "id": 34,
+    "book": "初级下",
+    "bookLesson": 10,
+    "level": "N4",
+    "title": "逆接：のに・ても",
+    "grammar": [
+      "～のに",
+      "～ても／～でも",
+      "～が（逆接）"
+    ],
+    "milestone": false,
+    "unit": 9,
+    "fallbackVocab": []
+  },
+  {
+    "id": 35,
+    "book": "初级下",
+    "bookLesson": 11,
+    "level": "N4",
+    "title": "使役形：让・使",
+    "grammar": [
+      "使役形变形（～せる／～させる）",
+      "～は～に～をさせます",
+      "～させてください"
+    ],
+    "milestone": false,
+    "unit": 9,
+    "fallbackVocab": []
+  },
+  {
+    "id": 36,
+    "book": "初级下",
+    "bookLesson": 12,
+    "level": "N4",
+    "title": "使役被动与敬语使役",
+    "grammar": [
+      "使役被动（～させられます）",
+      "～させていただきます",
+      "强制感与委婉表达"
+    ],
+    "milestone": false,
+    "unit": 9,
+    "fallbackVocab": []
+  },
+  {
+    "id": 37,
+    "book": "初级下",
+    "bookLesson": 13,
+    "level": "N4",
+    "title": "受身形：被动语态",
+    "grammar": [
+      "受身形变形",
+      "直接被动／间接被动",
+      "～に～を～られる（受害被动）"
+    ],
+    "milestone": false,
+    "unit": 10,
+    "fallbackVocab": []
+  },
+  {
+    "id": 38,
+    "book": "初级下",
+    "bookLesson": 14,
+    "level": "N4",
+    "title": "てある・ておく 复习与辨析",
+    "grammar": [
+      "～てある vs ～ておく",
+      "～てしまう 语感强化",
+      "状态动词辨析"
+    ],
+    "milestone": false,
+    "unit": 10,
+    "fallbackVocab": []
+  },
+  {
+    "id": 39,
+    "book": "初级下",
+    "bookLesson": 15,
+    "level": "N4",
+    "title": "四大假定：と・たら・ば・なら",
+    "grammar": [
+      "～と（必然）",
+      "～たら（完了条件）",
+      "～ば／～なら（假定・话题）"
+    ],
+    "milestone": false,
+    "unit": 10,
+    "fallbackVocab": []
+  },
+  {
+    "id": 40,
+    "book": "初级下",
+    "bookLesson": 16,
+    "level": "N4",
+    "title": "敬语入门：尊敬語",
+    "grammar": [
+      "お～になる／ご～になる",
+      "れる・られる（尊敬）",
+      "いらっしゃる・召し上がる"
+    ],
+    "milestone": false,
+    "unit": 10,
+    "fallbackVocab": []
+  },
+  {
+    "id": 41,
+    "book": "初级下",
+    "bookLesson": 17,
+    "level": "N4",
+    "title": "谦让语与郑重语",
+    "grammar": [
+      "お～する／ご～する",
+      "いたす・伺う・申す",
+      "ございます"
+    ],
+    "milestone": false,
+    "unit": 11,
+    "fallbackVocab": []
+  },
+  {
+    "id": 42,
+    "book": "初级下",
+    "bookLesson": 18,
+    "level": "N4",
+    "title": "はずです・わけです：推断",
+    "grammar": [
+      "～はずです（理应）",
+      "～わけです（也就是说）",
+      "～わけではありません"
+    ],
+    "milestone": false,
+    "unit": 11,
+    "fallbackVocab": []
+  },
+  {
+    "id": 43,
+    "book": "初级下",
+    "bookLesson": 19,
+    "level": "N4",
+    "title": "递进与限定：だけでなく",
+    "grammar": [
+      "～だけでなく",
+      "～ばかりでなく",
+      "～はもちろん"
+    ],
+    "milestone": false,
+    "unit": 11,
+    "fallbackVocab": []
+  },
+  {
+    "id": 44,
+    "book": "初级下",
+    "bookLesson": 20,
+    "level": "N4",
+    "title": "程度与难易：やすい・にくい・すぎる",
+    "grammar": [
+      "～やすい／～にくい",
+      "～すぎる",
+      "～にくい vs ～がたい"
+    ],
+    "milestone": false,
+    "unit": 11,
+    "fallbackVocab": []
+  },
+  {
+    "id": 45,
+    "book": "初级下",
+    "bookLesson": 21,
+    "level": "N4",
+    "title": "愿望与请求的传递",
+    "grammar": [
+      "～てほしい",
+      "～てもらいたい",
+      "～ように言う"
+    ],
+    "milestone": false,
+    "unit": 12,
+    "fallbackVocab": []
+  },
+  {
+    "id": 46,
+    "book": "初级下",
+    "bookLesson": 22,
+    "level": "N4",
+    "title": "时态细节：ところだ・たばかり",
+    "grammar": [
+      "～ところだ（三个阶段）",
+      "～たばかり vs ～たところ",
+      "～つつある"
+    ],
+    "milestone": false,
+    "unit": 12,
+    "fallbackVocab": []
+  },
+  {
+    "id": 47,
+    "book": "初级下",
+    "bookLesson": 23,
+    "level": "N4",
+    "title": "引用与传达",
+    "grammar": [
+      "～と言います／～と伝えます",
+      "～ように言われました",
+      "～と聞きました"
+    ],
+    "milestone": false,
+    "unit": 12,
+    "fallbackVocab": []
+  },
+  {
+    "id": 48,
+    "book": "初级下",
+    "bookLesson": 24,
+    "level": "N4",
+    "title": "N4 总复习与自测",
+    "grammar": [
+      "N4 文法総まとめ",
+      "助詞・活用の総点検",
+      "読解・聴解ミニ模試"
+    ],
+    "milestone": false,
+    "unit": 12,
+    "fallbackVocab": []
+  },
+  {
+    "id": 49,
+    "book": "中级上",
+    "bookLesson": 1,
+    "level": "N3",
+    "title": "～ばかりか・～どころか",
+    "grammar": [
+      "～ばかりか（不仅）",
+      "～どころか（岂止）",
+      "～はおろか"
+    ],
+    "milestone": false,
+    "unit": 13,
+    "fallbackVocab": []
+  },
+  {
+    "id": 50,
+    "book": "中级上",
+    "bookLesson": 2,
+    "level": "N3",
+    "title": "～に限らず・～はもちろん",
+    "grammar": [
+      "～に限らず",
+      "～はもちろん",
+      "～のみならず"
+    ],
+    "milestone": false,
+    "unit": 13,
+    "fallbackVocab": []
+  },
+  {
+    "id": 51,
+    "book": "中级上",
+    "bookLesson": 3,
+    "level": "N3",
+    "title": "～一方だ・～ばかりだ",
+    "grammar": [
+      "～一方だ（单向变化）",
+      "～ばかりだ（越发）",
+      "～つつある"
+    ],
+    "milestone": false,
+    "unit": 13,
+    "fallbackVocab": []
+  },
+  {
+    "id": 52,
+    "book": "中级上",
+    "bookLesson": 4,
+    "level": "N3",
+    "title": "～わけがない・～はずがない",
+    "grammar": [
+      "～わけがない",
+      "～はずがない",
+      "～っこない"
+    ],
+    "milestone": false,
+    "unit": 13,
+    "fallbackVocab": []
+  },
+  {
+    "id": 53,
+    "book": "中级上",
+    "bookLesson": 5,
+    "level": "N3",
+    "title": "～ことになっている・～ようにしている",
+    "grammar": [
+      "～ことになっている（规定）",
+      "～ようにしている（自觉）",
+      "～ことにしている"
+    ],
+    "milestone": false,
+    "unit": 14,
+    "fallbackVocab": []
+  },
+  {
+    "id": 54,
+    "book": "中级上",
+    "bookLesson": 6,
+    "level": "N3",
+    "title": "～に対して・～にとって",
+    "grammar": [
+      "～に対して（对象・对比）",
+      "～にとって（立场）",
+      "～について"
+    ],
+    "milestone": false,
+    "unit": 14,
+    "fallbackVocab": []
+  },
+  {
+    "id": 55,
+    "book": "中级上",
+    "bookLesson": 7,
+    "level": "N3",
+    "title": "～につれて・～に伴って",
+    "grammar": [
+      "～につれて",
+      "～に伴って／～とともに",
+      "～に従って"
+    ],
+    "milestone": false,
+    "unit": 14,
+    "fallbackVocab": []
+  },
+  {
+    "id": 56,
+    "book": "中级上",
+    "bookLesson": 8,
+    "level": "N3",
+    "title": "～を通じて・～をめぐって",
+    "grammar": [
+      "～を通じて／～を通して",
+      "～をめぐって",
+      "～にかけて"
+    ],
+    "milestone": false,
+    "unit": 14,
+    "fallbackVocab": []
+  },
+  {
+    "id": 57,
+    "book": "中级上",
+    "bookLesson": 9,
+    "level": "N3",
+    "title": "～ものの・～とはいえ",
+    "grammar": [
+      "～ものの（虽然）",
+      "～とはいえ（虽说）",
+      "～といっても"
+    ],
+    "milestone": false,
+    "unit": 15,
+    "fallbackVocab": []
+  },
+  {
+    "id": 58,
+    "book": "中级上",
+    "bookLesson": 10,
+    "level": "N3",
+    "title": "～からといって・～からには",
+    "grammar": [
+      "～からといって（不能因为）",
+      "～からには（既然）",
+      "～以上は"
+    ],
+    "milestone": false,
+    "unit": 15,
+    "fallbackVocab": []
+  },
+  {
+    "id": 59,
+    "book": "中级上",
+    "bookLesson": 11,
+    "level": "N3",
+    "title": "～かねる・～かねない",
+    "grammar": [
+      "～かねる（难以）",
+      "～かねない（有可能）",
+      "～がたい"
+    ],
+    "milestone": false,
+    "unit": 15,
+    "fallbackVocab": []
+  },
+  {
+    "id": 60,
+    "book": "中级上",
+    "bookLesson": 12,
+    "level": "N3",
+    "title": "～ざるを得ない・～よりほかない",
+    "grammar": [
+      "～ざるを得ない",
+      "～よりほかない",
+      "～ないわけにはいかない"
+    ],
+    "milestone": false,
+    "unit": 15,
+    "fallbackVocab": []
+  },
+  {
+    "id": 61,
+    "book": "中级上",
+    "bookLesson": 13,
+    "level": "N3",
+    "title": "～次第・～上で",
+    "grammar": [
+      "～次第（一……就）",
+      "～上で（在……之后／方面）",
+      "～うえは"
+    ],
+    "milestone": false,
+    "unit": 16,
+    "fallbackVocab": []
+  },
+  {
+    "id": 62,
+    "book": "中级上",
+    "bookLesson": 14,
+    "level": "N3",
+    "title": "～がち・～気味・～っぽい",
+    "grammar": [
+      "～がち（容易）",
+      "～気味（稍微）",
+      "～っぽい"
+    ],
+    "milestone": false,
+    "unit": 16,
+    "fallbackVocab": []
+  },
+  {
+    "id": 63,
+    "book": "中级上",
+    "bookLesson": 15,
+    "level": "N3",
+    "title": "～うちに・～最中に",
+    "grammar": [
+      "～うちに（趁着）",
+      "～最中に（正在……时）",
+      "～にあたって"
+    ],
+    "milestone": false,
+    "unit": 16,
+    "fallbackVocab": []
+  },
+  {
+    "id": 64,
+    "book": "中级上",
+    "bookLesson": 16,
+    "level": "N3",
+    "title": "N3 総合復習と読解演習",
+    "grammar": [
+      "N3 文法総まとめ",
+      "長文読解の型",
+      "聴解メモ術"
+    ],
+    "milestone": false,
+    "unit": 16,
+    "fallbackVocab": []
+  },
+  {
+    "id": 65,
+    "book": "中级下",
+    "bookLesson": 1,
+    "level": "N2",
+    "title": "～に沿って・～に応じて",
+    "grammar": [
+      "～に沿って",
+      "～に応じて",
+      "～に即して"
+    ],
+    "milestone": false,
+    "unit": 17,
+    "fallbackVocab": []
+  },
+  {
+    "id": 66,
+    "book": "中级下",
+    "bookLesson": 2,
+    "level": "N2",
+    "title": "～を皮切りに・～を契機に",
+    "grammar": [
+      "～を皮切りに",
+      "～を契機に／～をきっかけに",
+      "～を機に"
+    ],
+    "milestone": false,
+    "unit": 17,
+    "fallbackVocab": []
+  },
+  {
+    "id": 67,
+    "book": "中级下",
+    "bookLesson": 3,
+    "level": "N2",
+    "title": "～に至るまで・～にわたって",
+    "grammar": [
+      "～に至るまで",
+      "～にわたって",
+      "～に及ぶ"
+    ],
+    "milestone": false,
+    "unit": 17,
+    "fallbackVocab": []
+  },
+  {
+    "id": 68,
+    "book": "中级下",
+    "bookLesson": 4,
+    "level": "N2",
+    "title": "～だけましだ・～に越したことはない",
+    "grammar": [
+      "～だけましだ",
+      "～に越したことはない",
+      "～ないまでも"
+    ],
+    "milestone": false,
+    "unit": 17,
+    "fallbackVocab": []
+  },
+  {
+    "id": 69,
+    "book": "中级下",
+    "bookLesson": 5,
+    "level": "N2",
+    "title": "～べく・～んがために",
+    "grammar": [
+      "～べく（为了）",
+      "～んがために",
+      "～んばかりに"
+    ],
+    "milestone": false,
+    "unit": 18,
+    "fallbackVocab": []
+  },
+  {
+    "id": 70,
+    "book": "中级下",
+    "bookLesson": 6,
+    "level": "N2",
+    "title": "～なり・～や否や",
+    "grammar": [
+      "～なり（刚一）",
+      "～や否や",
+      "～が早いか"
+    ],
+    "milestone": false,
+    "unit": 18,
+    "fallbackVocab": []
+  },
+  {
+    "id": 71,
+    "book": "中级下",
+    "bookLesson": 7,
+    "level": "N2",
+    "title": "～そばから・～ては",
+    "grammar": [
+      "～そばから",
+      "～ては～ては（反复）",
+      "～ても～ても"
+    ],
+    "milestone": false,
+    "unit": 18,
+    "fallbackVocab": []
+  },
+  {
+    "id": 72,
+    "book": "中级下",
+    "bookLesson": 8,
+    "level": "N2",
+    "title": "～ともなると・～とは",
+    "grammar": [
+      "～ともなると",
+      "～とは（感叹）",
+      "～ともあろうものが"
+    ],
+    "milestone": false,
+    "unit": 18,
+    "fallbackVocab": []
+  },
+  {
+    "id": 73,
+    "book": "中级下",
+    "bookLesson": 9,
+    "level": "N2",
+    "title": "～つつ・～つつある",
+    "grammar": [
+      "～つつ（同时・逆接）",
+      "～つつある（正在）",
+      "～一方だ 复习"
+    ],
+    "milestone": false,
+    "unit": 19,
+    "fallbackVocab": []
+  },
+  {
+    "id": 74,
+    "book": "中级下",
+    "bookLesson": 10,
+    "level": "N2",
+    "title": "～まじき・～ぬきで",
+    "grammar": [
+      "～まじき（不该）",
+      "～ぬきで／～ぬきには",
+      "～を抜きにして"
+    ],
+    "milestone": false,
+    "unit": 19,
+    "fallbackVocab": []
+  },
+  {
+    "id": 75,
+    "book": "中级下",
+    "bookLesson": 11,
+    "level": "N2",
+    "title": "～がたい・～づらい・～にくい",
+    "grammar": [
+      "～がたい（心理上难）",
+      "～づらい（身体・心理）",
+      "～にくい（客观）"
+    ],
+    "milestone": false,
+    "unit": 19,
+    "fallbackVocab": []
+  },
+  {
+    "id": 76,
+    "book": "中级下",
+    "bookLesson": 12,
+    "level": "N2",
+    "title": "～を余儀なくされる・～を禁じ得ない",
+    "grammar": [
+      "～を余儀なくされる",
+      "～を禁じ得ない",
+      "～を強いられる"
+    ],
+    "milestone": false,
+    "unit": 19,
+    "fallbackVocab": []
+  },
+  {
+    "id": 77,
+    "book": "中级下",
+    "bookLesson": 13,
+    "level": "N2",
+    "title": "～に足る・～に耐えない",
+    "grammar": [
+      "～に足る／～に足りない",
+      "～に耐えない",
+      "～に値する"
+    ],
+    "milestone": false,
+    "unit": 20,
+    "fallbackVocab": []
+  },
+  {
+    "id": 78,
+    "book": "中级下",
+    "bookLesson": 14,
+    "level": "N2",
+    "title": "N2 敬語・改まり表現",
+    "grammar": [
+      "尊敬語・謙譲語 高阶",
+      "～させていただく",
+      "書面体の常体表現"
+    ],
+    "milestone": false,
+    "unit": 20,
+    "fallbackVocab": []
+  },
+  {
+    "id": 79,
+    "book": "中级下",
+    "bookLesson": 15,
+    "level": "N2",
+    "title": "N2 読解・聴解 総合演習",
+    "grammar": [
+      "意見文の構造",
+      "キーワード照応",
+      "聴解メモと即答"
+    ],
+    "milestone": false,
+    "unit": 20,
+    "fallbackVocab": []
+  },
+  {
+    "id": 80,
+    "book": "中级下",
+    "bookLesson": 16,
+    "level": "N2",
+    "title": "N2 直前模試と最終調整",
+    "grammar": [
+      "模試の時間配分",
+      "誤答パターン分析",
+      "最終チェックリスト"
+    ],
+    "milestone": false,
+    "unit": 20,
+    "fallbackVocab": []
+  }
+]
