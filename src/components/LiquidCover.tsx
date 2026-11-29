@@ -159,7 +159,7 @@ export function LiquidCover({ onEnter }: { onEnter: () => void }) {
             ? "none"
             : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease",
       }}
-      className="liquid-cover-bg fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden px-5 pb-8 pt-6 safe-b"
+      className="liquid-cover-bg fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden px-5 pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))] pt-6"
     >
       {/* Animated Fluid Gradient Blobs */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">

@@ -33,6 +33,7 @@
 .swiss-canvas {
   position: relative;
   min-height: 100dvh;
+  overflow-x: clip;
   background-color: #efefef;
   background-image:
     linear-gradient(to right, rgba(11, 12, 14, 0.032) 1px, transparent 1px),
@@ -533,11 +534,11 @@
 }
 
 .anim-tab-right {
-  animation: tabSlideFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabSlideFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .anim-tab-left {
-  animation: tabSlideFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabSlideFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .safe-b {
