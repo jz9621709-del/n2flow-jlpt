@@ -43,11 +43,14 @@ export default async function handler(req: Request, _ctx: Context): Promise<Resp
     return jsonResponse({ error: "Invalid or missing sync room key" }, 400);
   }
 
-  const store = getStore("n2flow-sync");
+  const store = getStore({ name: "n2flow-sync", consistency: "strong" });
   const blobKey = `room:${roomKey}`;
 
   if (req.method === "GET") {
-    const existing = (await store.get(blobKey, { type: "json" })) as StoredSyncPayload | null;
+    const existing = (await store.get(blobKey, {
+      type: "json",
+      consistency: "strong",
+    })) as StoredSyncPayload | null;
     if (!existing) {
       return jsonResponse({ exists: false, rev: 0, updatedAt: 0, state: null }, 200);
     }
@@ -96,7 +99,10 @@ export default async function handler(req: Request, _ctx: Context): Promise<Resp
       };
     }
 
-    const existing = (await store.get(blobKey, { type: "json" })) as StoredSyncPayload | null;
+    const existing = (await store.get(blobKey, {
+      type: "json",
+      consistency: "strong",
+    })) as StoredSyncPayload | null;
     const serverRev = existing?.rev ?? 0;
     const clientBaseRev = typeof body.baseRev === "number" ? body.baseRev : (body.rev ?? 0);
 
