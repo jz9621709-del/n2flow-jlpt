@@ -70,16 +70,21 @@ export function LiquidCover({ onEnter }: { onEnter: () => void }) {
     }
   };
 
-  const onCoverTouchEnd = () => {
+  const onCoverTouchEnd = (e: React.TouchEvent) => {
     const start = coverStart.current;
     coverStart.current = null;
-    if (!start || start.locked !== "h") {
+    if (!start || start.locked === "v") {
       setCoverDragX(0);
       return;
     }
+    const changed = e.changedTouches[0];
+    const rawDx = changed ? changed.clientX - start.x : coverDragX;
+    const rawDy = changed ? changed.clientY - start.y : 0;
+    const isHorizontalFlick =
+      start.locked === "h" || (rawDx > 52 && rawDx > Math.abs(rawDy) * 1.45);
     const elapsed = Math.max(1, Date.now() - start.t);
-    const velocity = coverDragX / elapsed;
-    if (coverDragX > 88 || (coverDragX > 42 && velocity > 0.35)) {
+    const velocity = rawDx / elapsed;
+    if (isHorizontalFlick && (rawDx > 82 || (rawDx > 40 && velocity > 0.32))) {
       triggerEnter();
     } else {
       setCoverDragX(0);
@@ -110,12 +115,13 @@ export function LiquidCover({ onEnter }: { onEnter: () => void }) {
     }
   };
 
-  const onThumbPointerUp = () => {
+  const onThumbPointerUp = (e: React.PointerEvent) => {
     const start = thumbStart.current;
     thumbStart.current = null;
     setThumbDragging(false);
     if (!start) return;
-    if (thumbX >= start.maxX * 0.65) {
+    const finalDx = Math.max(0, Math.min(start.maxX, e.clientX - start.x));
+    if (finalDx >= start.maxX * 0.62) {
       setThumbX(start.maxX);
       triggerEnter();
     } else {
@@ -150,6 +156,7 @@ export function LiquidCover({ onEnter }: { onEnter: () => void }) {
       onTouchMove={onCoverTouchMove}
       onTouchEnd={onCoverTouchEnd}
       style={{
+        touchAction: "pan-y",
         transform: exiting
           ? "translate3d(104%, 0, 0) scale(0.97)"
           : `translate3d(${coverDragX}px, 0, 0) scale(${1 - progressRatio * 0.03})`,

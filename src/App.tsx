@@ -155,16 +155,21 @@ export default function App() {
     const s = swipeRef.current;
     swipeRef.current = null;
     setSwipeDx(0);
-    if (!s || s.blocked || s.locked !== "h") return;
+    if (!s || s.blocked || s.locked === "v") return;
 
     const changed = e.changedTouches[0];
     if (!changed) return;
     const rawDx = changed.clientX - s.x;
+    const rawDy = changed.clientY - s.y;
+    const isHorizontal =
+      s.locked === "h" || (Math.abs(rawDx) > 52 && Math.abs(rawDx) > Math.abs(rawDy) * 1.5);
+    if (!isHorizontal) return;
+
     const elapsed = Math.max(1, Date.now() - s.t);
     const velocity = Math.abs(rawDx) / elapsed;
     const idx = TAB_ORDER.indexOf(tab);
 
-    const passedThreshold = Math.abs(rawDx) > 64 || (Math.abs(rawDx) > 36 && velocity > 0.35);
+    const passedThreshold = Math.abs(rawDx) > 60 || (Math.abs(rawDx) > 34 && velocity > 0.32);
     if (!passedThreshold) return;
 
     // Swipe Left (finger moves right -> left) => Next tab on the right
@@ -206,6 +211,7 @@ export default function App() {
           setSwipeDx(0);
         }}
         style={{
+          touchAction: "pan-y",
           transform: swipeDx !== 0 ? `translate3d(${swipeDx}px, 0, 0)` : undefined,
           transition: swipeDx !== 0 ? "none" : "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
         }}
