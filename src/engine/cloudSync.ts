@@ -16,7 +16,7 @@ const META_STORAGE_KEY = "n2flow-cloud-meta-v1";
  * Unified personal cloud sync backend (Netlify Functions + Netlify Blobs, China-direct without proxy).
  * All deployment links (GitHub Pages, Netlify, Cloudflare Workers) connect to this single source of truth.
  */
-export const DEFAULT_CLOUD_ENDPOINT = "https://n2flow-jlpt-sync.netlify.app/api/sync";
+export const DEFAULT_CLOUD_ENDPOINT = "https://n2flow-jlpt.netlify.app/api/sync";
 export const DEFAULT_CLOUD_ROOM = "n2f-jz96-8c4a7e2b91d5f036";
 
 export interface CloudMeta {
@@ -46,9 +46,13 @@ export function loadCloudConfig(): CloudConfig {
     const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<CloudConfig>;
+    let ep = parsed.endpoint?.trim() || defaults.endpoint;
+    if (ep.includes("n2flow-jlpt-sync.netlify.app")) {
+      ep = defaults.endpoint;
+    }
     return {
       enabled: parsed.enabled !== false,
-      endpoint: parsed.endpoint?.trim() || defaults.endpoint,
+      endpoint: ep,
       roomKey: parsed.roomKey?.trim() || defaults.roomKey,
     };
   } catch {
