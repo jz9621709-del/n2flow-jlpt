@@ -16,14 +16,20 @@ import { useN2Store } from "../store/useN2Store";
 import { isStubbornCard } from "../engine/ebbinghaus";
 import { exportDailyReminderIcs, exportScheduleIcs } from "../engine/export";
 import { testAIConnection } from "../engine/tutor";
-import { GlassModal, SectionHeader, SwissTag } from "../components/SwissUI";
+import {
+  GlassModal,
+  LiquidCard,
+  SectionHeader,
+  SwissSegmented,
+  SwissTag,
+} from "../components/SwissUI";
 
 const FILTER_TABS: Array<{ key: "all" | MistakeType; label: string }> = [
   { key: "all", label: "全部" },
-  { key: "particle", label: "助词误用" },
-  { key: "conjugation", label: "动词变形" },
-  { key: "reading", label: "单词读音" },
-  { key: "listening", label: "听力盲区" },
+  { key: "particle", label: "助词" },
+  { key: "conjugation", label: "变形" },
+  { key: "reading", label: "读音" },
+  { key: "listening", label: "听力" },
 ];
 
 const AI_PRESETS = [
@@ -68,87 +74,64 @@ export function NotebookPage({
     }
   };
 
+  const unmasteredCount = state.mistakes.filter((m) => !m.mastered).length;
+  const isSmartPace = Object.keys(state.lessonDays).length <= 10;
+
   return (
-    <div className="space-y-4 px-4 pb-[112px] pt-5">
+    <div className="space-y-4 px-4 pb-[108px] pt-4">
       <SectionHeader
-        index="LOG // 错题与系统"
-        title="错题本 · 偏好设置"
-        sub="管理错题复盘、AI 接口、单元复盘规则与多端数据同步"
+        index="04"
+        title="错题 · 设置"
         right={
-          <div className="inline-flex rounded-xl border border-swiss-line bg-white/75 p-0.5 text-[11px] font-semibold">
-            <button
-              onClick={() => setSection("mistakes")}
-              className={`rounded-lg px-2.5 py-1 transition ${
-                section === "mistakes" ? "bg-swiss-ink text-white shadow-sm" : "text-swiss-ink3"
-              }`}
-            >
-              错题本 ({state.mistakes.filter((m) => !m.mastered).length})
-            </button>
-            <button
-              onClick={() => setSection("settings")}
-              className={`rounded-lg px-2.5 py-1 transition ${
-                section === "settings" ? "bg-swiss-ink text-white shadow-sm" : "text-swiss-ink3"
-              }`}
-            >
-              系统设置
-            </button>
-          </div>
+          <SwissSegmented
+            value={section}
+            onChange={setSection}
+            options={[
+              { key: "mistakes", label: `错题 (${unmasteredCount})` },
+              { key: "settings", label: "系统设置" },
+            ]}
+          />
         }
       />
 
       {section === "mistakes" ? (
-        <div className="space-y-4">
-          {/* Stubborn Lessons Alert */}
+        <div className="space-y-3.5">
           {stubbornCards.length > 0 && (
-            <div className="glass-panel rounded-2xl border-swiss-amber/30 p-3.5">
-              <div className="flex items-center gap-1.5 text-[12px] font-bold text-swiss-amber">
-                <AlertCircle size={14} /> 顽固课追踪（多次遗忘，建议专项回炉）
+            <LiquidCard className="!rounded-[22px] p-4">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-swiss-amber">
+                <AlertCircle size={13} /> 顽固课追踪
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {stubbornCards.map((c) => (
                   <SwissTag key={c.id} tone="amber">
-                    第 {c.lessonId} 课 · 卡壳 {c.stuckCount} 次
+                    L{c.lessonId} · {c.stuckCount}次
                   </SwissTag>
                 ))}
               </div>
-            </div>
+            </LiquidCard>
           )}
 
-          {/* Filter Pills */}
-          <div className="flex flex-wrap gap-1.5">
-            {FILTER_TABS.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setFilter(t.key)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  filter === t.key
-                    ? "bg-swiss-ink text-white"
-                    : "glass-pill text-swiss-ink2"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <SwissSegmented value={filter} onChange={setFilter} options={FILTER_TABS} />
 
-          {/* Mistake List */}
           {filteredMistakes.length === 0 ? (
-            <div className="glass-panel rounded-[22px] p-6 text-center">
-              <p className="text-[13px] font-bold text-swiss-ink">还没有错题记录</p>
-              <p className="mt-1 text-[11.5px] text-swiss-ink3">
-                在「今日看板 → 快速记录错题」存入助词/变形错题后，AI 私教会为你分析薄弱点。
+            <LiquidCard className="p-8 text-center">
+              <p className="font-mono text-[10.5px] font-bold tracking-[0.14em] text-swiss-ink3">
+                EMPTY LOG
               </p>
-            </div>
+              <p className="mt-1.5 text-[14px] font-bold text-swiss-ink">暂无错题记录</p>
+            </LiquidCard>
           ) : (
-            <div className="space-y-2.5">
-              {filteredMistakes.map((m) => (
-                <div
-                  key={m.id}
-                  className={`glass-panel rounded-2xl p-3.5 ${m.mastered ? "opacity-60" : ""}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
+            <LiquidCard>
+              <div className="divide-y divide-swiss-line">
+                {filteredMistakes.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`swiss-row-interactive flex items-start justify-between gap-3 p-4 ${
+                      m.mastered ? "opacity-55" : ""
+                    }`}
+                  >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <SwissTag tone={m.mastered ? "emerald" : "red"}>
                           {FILTER_TABS.find((t) => t.key === m.type)?.label}
                         </SwissTag>
@@ -157,23 +140,22 @@ export function NotebookPage({
                         </span>
                       </div>
                       <p
-                        className={`mt-1.5 text-[13px] font-bold text-swiss-ink ${
+                        className={`mt-2 text-[14px] font-semibold text-swiss-ink ${
                           m.mastered ? "line-through" : ""
                         }`}
                       >
                         {m.front}
                       </p>
-                      {m.note && (
-                        <p className="mt-1 text-[11.5px] text-swiss-ink2">{m.note}</p>
-                      )}
+                      {m.note && <p className="mt-1 text-[12px] text-swiss-ink2">{m.note}</p>}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
+                        type="button"
                         onClick={() => state.toggleMastered(m.id)}
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                        className={`swiss-press flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
                           m.mastered
-                            ? "border-swiss-emerald bg-swiss-emerald text-white"
+                            ? "border-swiss-emerald bg-swiss-emerald text-white shadow-sm"
                             : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-emerald"
                         }`}
                         title="标记已掌握"
@@ -181,220 +163,266 @@ export function NotebookPage({
                         <Check size={13} />
                       </button>
                       <button
+                        type="button"
                         onClick={() => state.removeMistake(m.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-red"
+                        className="swiss-press flex h-8 w-8 items-center justify-center rounded-full border border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-red"
                         title="删除"
                       >
                         <Trash2 size={13} />
                       </button>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </LiquidCard>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Quick Shortcuts for Points, Rest Day, and Multi-device Sync */}
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              onClick={onOpenPoints}
-              className="glass-panel flex flex-col items-center gap-1 rounded-2xl p-3 text-center hover:bg-white"
-            >
-              <Award size={18} className="text-swiss-red" />
-              <span className="text-[11.5px] font-bold text-swiss-ink">积分中心</span>
-              <span className="font-mono text-[10px] text-swiss-ink3">{state.points} PTS</span>
-            </button>
-            <button
-              onClick={onOpenWeeklyRest}
-              className="glass-panel flex flex-col items-center gap-1 rounded-2xl p-3 text-center hover:bg-white"
-            >
-              <Coffee size={18} className="text-swiss-cobalt" />
-              <span className="text-[11.5px] font-bold text-swiss-ink">每周休息日</span>
-              <span className="text-[10px] text-swiss-ink3">1天/周 不断卡</span>
-            </button>
-            <button
-              onClick={onOpenSync}
-              className="glass-panel flex flex-col items-center gap-1 rounded-2xl p-3 text-center hover:bg-white"
-            >
-              <RefreshCw size={18} className="text-swiss-emerald" />
-              <span className="text-[11.5px] font-bold text-swiss-ink">进度同步</span>
-              <span className="text-[10px] text-swiss-ink3">L{state.currentLesson} {state.dayPhase}</span>
-            </button>
+        <div className="space-y-3.5">
+          {/* 3-Column Rounded Glass Shortcut Cards */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <LiquidCard className="!rounded-[22px]">
+              <button
+                type="button"
+                onClick={onOpenPoints}
+                className="swiss-press flex w-full flex-col items-start gap-1.5 p-3.5 text-left"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-swiss-redSoft text-swiss-red">
+                  <Award size={15} />
+                </div>
+                <span className="mt-1 text-[12.5px] font-bold text-swiss-ink">积分商店</span>
+                <span className="font-mono text-[10px] text-swiss-ink3 tnum">{state.points} PTS</span>
+              </button>
+            </LiquidCard>
+
+            <LiquidCard className="!rounded-[22px]">
+              <button
+                type="button"
+                onClick={onOpenWeeklyRest}
+                className="swiss-press flex w-full flex-col items-start gap-1.5 p-3.5 text-left"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-swiss-cobaltSoft text-swiss-cobalt">
+                  <Coffee size={15} />
+                </div>
+                <span className="mt-1 text-[12.5px] font-bold text-swiss-ink">每周休息</span>
+                <span className="font-mono text-[10px] text-swiss-ink3">1 DAY / WK</span>
+              </button>
+            </LiquidCard>
+
+            <LiquidCard className="!rounded-[22px]">
+              <button
+                type="button"
+                onClick={onOpenSync}
+                className="swiss-press flex w-full flex-col items-start gap-1.5 p-3.5 text-left"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-[12px] bg-swiss-emeraldSoft text-swiss-emerald">
+                  <RefreshCw size={15} />
+                </div>
+                <span className="mt-1 text-[12.5px] font-bold text-swiss-ink">云端同步</span>
+                <span className="font-mono text-[10px] text-swiss-ink3">
+                  L{state.currentLesson} {state.dayPhase}
+                </span>
+              </button>
+            </LiquidCard>
           </div>
 
-          {/* Schedule & Unit Review Rules */}
-          <div className="glass-panel space-y-3 rounded-[22px] p-4">
-            <p className="swiss-index text-swiss-red">01 // 排期与单元复盘规则</p>
+          {/* 01 // Schedule & Unit Review */}
+          <LiquidCard className="p-5">
+            <div className="space-y-4">
+              <p className="swiss-index text-swiss-red">01 // SCHEDULE</p>
 
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[13px] font-bold text-swiss-ink">每 4 课自动插入单元复盘日</p>
-                <p className="text-[11px] text-swiss-ink3">
-                  学完第 4、8、12、16… 课打卡后自动进入 1 天单元复盘（+15 PTS）
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  state.toggleUnitReview();
-                  state.toast(
-                    state.unitReviewEnabled ? "已暂停自动单元复盘" : "已开启每 4 课自动单元复盘",
-                    "info"
-                  );
-                }}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  state.unitReviewEnabled ? "bg-swiss-red" : "bg-swiss-ink/20"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                    state.unitReviewEnabled ? "left-[22px]" : "left-0.5"
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div className="border-t border-swiss-line pt-3">
-              <p className="text-[12px] font-bold text-swiss-ink">全局每课天数规则</p>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[14px] font-bold text-swiss-ink">每 4 课自动单元复盘</p>
+                  <p className="mt-0.5 font-mono text-[10.5px] text-swiss-ink3">
+                    L4 / L8 / L12… 课后触发 (+15 PTS)
+                  </p>
+                </div>
+                {/* Apple / Material Expressive Pill Toggle */}
                 <button
+                  type="button"
                   onClick={() => {
-                    state.applyDaysToAll(null);
-                    state.toast("已恢复按词量智能分配（≤25词1天 / ≤60词2天 / >60词3天）", "ok");
+                    state.toggleUnitReview();
+                    state.toast(
+                      state.unitReviewEnabled ? "已暂停自动单元复盘" : "已开启每 4 课自动单元复盘",
+                      "info"
+                    );
                   }}
-                  className="swiss-btn-ghost rounded-xl py-2 text-[11px] font-semibold"
+                  aria-label="切换每4课自动单元复盘"
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 ${
+                    state.unitReviewEnabled
+                      ? "bg-gradient-to-r from-rose-500 to-swiss-red shadow-inner"
+                      : "bg-swiss-ink/15"
+                  }`}
                 >
-                  智能按词量
-                </button>
-                {([1, 2, 3] as const).map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => {
-                      state.setPace(d);
-                      state.toast(`全部 80 课已设为 ${d} 天/课`, "ok");
+                  <span
+                    className="absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-md transition-transform duration-300"
+                    style={{
+                      transform: state.unitReviewEnabled
+                        ? "translate3d(20px, 0, 0)"
+                        : "translate3d(0, 0, 0)",
+                      transitionTimingFunction: "cubic-bezier(0.34, 1.48, 0.64, 1)",
                     }}
-                    className={`rounded-xl border py-2 text-[11px] font-bold transition ${
-                      state.paceDaysPerLesson === d && Object.keys(state.lessonDays).length > 10
-                        ? "border-swiss-ink bg-swiss-ink text-white"
-                        : "border-swiss-line bg-white/80 text-swiss-ink2"
+                  />
+                </button>
+              </div>
+
+              <div className="border-t border-swiss-line pt-4">
+                <p className="text-[12.5px] font-bold text-swiss-ink">全局每课天数</p>
+                <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      state.applyDaysToAll(null);
+                      state.toast("已恢复按词量智能分配", "ok");
+                    }}
+                    className={`swiss-press rounded-[14px] border py-2 text-[11px] font-bold transition-all ${
+                      isSmartPace
+                        ? "border-swiss-ink bg-swiss-ink text-white shadow-glass-ink"
+                        : "border-white/90 bg-white/80 text-swiss-ink2 hover:bg-white"
                     }`}
                   >
-                    统一 {d} 天
+                    智能按词量
                   </button>
-                ))}
+                  {([1, 2, 3] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        state.setPace(d);
+                        state.toast(`全部 80 课已设为 ${d} 天/课`, "ok");
+                      }}
+                      className={`swiss-press rounded-[14px] border py-2 text-[11px] font-bold transition-all ${
+                        state.paceDaysPerLesson === d && !isSmartPace
+                          ? "border-swiss-ink bg-swiss-ink text-white shadow-glass-ink"
+                          : "border-white/90 bg-white/80 text-swiss-ink2 hover:bg-white"
+                      }`}
+                    >
+                      统一 {d} 天
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          </LiquidCard>
 
-          {/* BYOK AI API Settings */}
-          <div className="glass-panel space-y-3 rounded-[22px] p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Cpu size={14} className="text-swiss-red" />
-                <p className="swiss-index text-swiss-ink">02 // AI 私教接口 (BYOK)</p>
+          {/* 02 // BYOK AI API */}
+          <LiquidCard className="p-5">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Cpu size={13} className="text-swiss-red" />
+                  <p className="swiss-index text-swiss-ink">02 // AI API (BYOK)</p>
+                </div>
+                <div className="flex gap-1">
+                  {AI_PRESETS.map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() =>
+                        state.updateAISettings({
+                          provider: p.provider,
+                          baseUrl: p.baseUrl,
+                          model: p.model,
+                        })
+                      }
+                      className="liquid-pill rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold text-swiss-ink2"
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex gap-1">
-                {AI_PRESETS.map((p) => (
-                  <button
-                    key={p.name}
-                    onClick={() =>
-                      state.updateAISettings({
-                        provider: p.provider,
-                        baseUrl: p.baseUrl,
-                        model: p.model,
-                      })
-                    }
-                    className="rounded-md border border-swiss-line bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-swiss-ink2 hover:border-swiss-ink"
-                  >
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            <div className="space-y-2">
-              <input
-                value={state.settings.ai.baseUrl}
-                onChange={(e) => state.updateAISettings({ baseUrl: e.target.value })}
-                placeholder="Base URL（如 https://api.openai.com/v1）"
-                className="swiss-input w-full rounded-xl px-3 py-2 font-mono text-[11.5px]"
-              />
-              <input
-                type="password"
-                value={state.settings.ai.apiKey}
-                onChange={(e) => state.updateAISettings({ apiKey: e.target.value })}
-                placeholder="API Key（仅存在本机浏览器，不填也可离线使用本地规则引擎）"
-                className="swiss-input w-full rounded-xl px-3 py-2 font-mono text-[11.5px]"
-              />
-              <div className="flex gap-2">
+              <div className="space-y-2">
                 <input
-                  value={state.settings.ai.model}
-                  onChange={(e) => state.updateAISettings({ model: e.target.value })}
-                  placeholder="模型名称"
-                  className="swiss-input flex-1 rounded-xl px-3 py-2 font-mono text-[11.5px]"
+                  value={state.settings.ai.baseUrl}
+                  onChange={(e) => state.updateAISettings({ baseUrl: e.target.value })}
+                  placeholder="Base URL（如 https://api.openai.com/v1）"
+                  className="swiss-input w-full px-3.5 py-2.5 font-mono text-[11.5px]"
+                />
+                <input
+                  type="password"
+                  value={state.settings.ai.apiKey}
+                  onChange={(e) => state.updateAISettings({ apiKey: e.target.value })}
+                  placeholder="API Key（仅存本机，不上传云端）"
+                  className="swiss-input w-full px-3.5 py-2.5 font-mono text-[11.5px]"
+                />
+                <div className="flex gap-2">
+                  <input
+                    value={state.settings.ai.model}
+                    onChange={(e) => state.updateAISettings({ model: e.target.value })}
+                    placeholder="模型名称"
+                    className="swiss-input flex-1 px-3.5 py-2.5 font-mono text-[11.5px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleTestAI}
+                    disabled={testingAI}
+                    className="swiss-btn-ink inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-[11.5px] font-semibold"
+                  >
+                    <Wifi size={12} />
+                    {testingAI ? "测试中" : "测连通"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </LiquidCard>
+
+          {/* 03 // Calendar Export */}
+          <LiquidCard className="p-5">
+            <div className="space-y-3">
+              <div className="flex items-center gap-1.5">
+                <Bell size={13} className="text-swiss-cobalt" />
+                <p className="swiss-index text-swiss-ink">03 // CALENDAR (.ICS)</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="time"
+                  value={state.settings.reminderTime}
+                  onChange={(e) => state.updateSettings({ reminderTime: e.target.value })}
+                  className="swiss-input px-3 py-2 font-mono text-[12px]"
                 />
                 <button
-                  onClick={handleTestAI}
-                  disabled={testingAI}
-                  className="swiss-btn-ink inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11.5px] font-semibold"
+                  type="button"
+                  onClick={() => {
+                    exportDailyReminderIcs(state.settings.reminderTime, state.settings.examDate);
+                    state.toast("已导出每日提醒 (.ics)", "ok");
+                  }}
+                  className="swiss-btn-ghost flex-1 py-2.5 text-[11.5px] font-semibold"
                 >
-                  <Wifi size={13} />
-                  {testingAI ? "测试中..." : "测连通"}
+                  每日提醒
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    exportScheduleIcs(state, 30);
+                    state.toast("已导出 30 天排期 (.ics)", "ok");
+                  }}
+                  className="swiss-btn-ghost flex-1 py-2.5 text-[11.5px] font-semibold"
+                >
+                  30天排期
                 </button>
               </div>
             </div>
-          </div>
+          </LiquidCard>
 
-          {/* Calendar & Reminders */}
-          <div className="glass-panel space-y-3 rounded-[22px] p-4">
-            <div className="flex items-center gap-1.5">
-              <Bell size={14} className="text-swiss-cobalt" />
-              <p className="swiss-index text-swiss-ink">03 // 日历提醒 (.ics)</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="time"
-                value={state.settings.reminderTime}
-                onChange={(e) => state.updateSettings({ reminderTime: e.target.value })}
-                className="swiss-input rounded-xl px-3 py-2 font-mono text-[12px]"
-              />
+          {/* 04 // Reset */}
+          <LiquidCard className="!rounded-[24px] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[13.5px] font-bold text-swiss-ink">恢复初始状态</p>
+                <p className="mt-0.5 font-mono text-[10.5px] text-swiss-ink3">L13 Day B · 60 PTS</p>
+              </div>
               <button
-                onClick={() => {
-                  exportDailyReminderIcs(state.settings.reminderTime, state.settings.examDate);
-                  state.toast("已导出每日定时提醒 (.ics)", "ok");
-                }}
-                className="swiss-btn-ghost flex-1 rounded-xl py-2 text-[11.5px] font-semibold"
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="swiss-press inline-flex items-center gap-1 rounded-full bg-swiss-redSoft px-4 py-2 text-[11.5px] font-bold text-swiss-red hover:bg-swiss-red hover:text-white"
               >
-                导出每日提醒
-              </button>
-              <button
-                onClick={() => {
-                  exportScheduleIcs(state, 30);
-                  state.toast("已导出未来 30 天完整排期 (.ics)", "ok");
-                }}
-                className="swiss-btn-ghost flex-1 rounded-xl py-2 text-[11.5px] font-semibold"
-              >
-                导出30天排期
+                <RotateCcw size={12} /> 重置
               </button>
             </div>
-          </div>
-
-          {/* Reset */}
-          <div className="glass-panel flex items-center justify-between rounded-[22px] p-4">
-            <div>
-              <p className="text-[12.5px] font-bold text-swiss-ink">恢复初始同步状态</p>
-              <p className="text-[10.5px] text-swiss-ink3">
-                重置为手机端初始对齐点（第 13 课 Day B · 60 PTS）
-              </p>
-            </div>
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-swiss-red/30 bg-swiss-redSoft px-3 py-2 text-[11.5px] font-bold text-swiss-red"
-            >
-              <RotateCcw size={13} /> 重置
-            </button>
-          </div>
+          </LiquidCard>
         </div>
       )}
 
@@ -403,25 +431,27 @@ export function NotebookPage({
         onClose={() => setConfirmReset(false)}
         index="CONFIRM // RESET"
         title="确认重置所有本地数据？"
-        subtitle="重置后将恢复到第 13 课 Day B 初始状态，建议先去「进度同步」导出备份。"
+        subtitle="将恢复至第 13 课 Day B 初始状态，建议先备份"
       >
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => {
               setConfirmReset(false);
               onOpenSync();
             }}
-            className="swiss-btn-ghost flex-1 rounded-xl py-2.5 text-[12.5px] font-semibold"
+            className="swiss-btn-ghost flex-1 py-2.5 text-[12.5px] font-semibold"
           >
             先去备份
           </button>
           <button
+            type="button"
             onClick={() => {
               state.resetAll();
               setConfirmReset(false);
               state.toast("已重置至第 13 课 Day B 初始进度", "info");
             }}
-            className="swiss-btn-primary flex-1 rounded-xl py-2.5 text-[12.5px] font-bold"
+            className="swiss-btn-primary flex-1 py-2.5 text-[12.5px] font-bold"
           >
             确认重置
           </button>

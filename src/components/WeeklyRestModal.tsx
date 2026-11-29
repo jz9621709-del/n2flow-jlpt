@@ -46,43 +46,42 @@ export function WeeklyRestModal({
       onClose={onClose}
       index={`WEEKLY REST // ${weekKey}`}
       title="每周自主休息日（1 天 / 周）"
-      subtitle="任选本周周一至周日中的一天彻底放松，主线自动顺延且绝对不打断连续打卡"
+      subtitle="任选周一至周日 1 天免费休息 · 连击护盾自动保护"
     >
       {/* Status Banner */}
-      <div className="rounded-2xl border border-swiss-cobalt/20 bg-gradient-to-br from-blue-50/90 to-white/75 p-3.5">
-        <div className="flex items-start gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-swiss-cobalt text-white shadow-sm">
-            <ShieldCheck size={18} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h4 className="text-[13px] font-bold text-swiss-ink">连击护盾已自动绑定</h4>
-              <SwissTag tone="cobalt">免费 1 天/周</SwissTag>
+      <div className="rounded-[22px] border border-swiss-cobalt/20 bg-swiss-cobaltSoft/80 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-swiss-cobalt text-white shadow-sm">
+              <ShieldCheck size={15} />
             </div>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-swiss-ink2">
-              {selectedRest
-                ? `本周已选定 ${formatShortDate(selectedRest)}（周${weekdayShort(selectedRest)}）为自主休息日。${
-                    selectedRest >= today ? "点击其他日期可随时改期，或再次点击取消。" : "本周额度已使用。"
-                  }`
-                : "本周尚未选择休息日，点击下方任意未打卡日期即可立即生效（今天或未来均可）。"}
-            </p>
+            <h4 className="text-[13.5px] font-bold text-swiss-ink">连击护盾已绑定</h4>
           </div>
+          <SwissTag tone="glass">FREE 1D/WK</SwissTag>
         </div>
+        <p className="mt-2 text-[12px] leading-relaxed text-swiss-ink2">
+          {selectedRest
+            ? `已选定 ${formatShortDate(selectedRest)}（周${weekdayShort(selectedRest)}）。${
+                selectedRest >= today ? "点击其他日期可随时改期，再次点击取消。" : "本周额度已使用。"
+              }`
+            : "点击下方任意未打卡日期即可立即生效。"}
+        </p>
       </div>
 
-      {/* 7-Day Mon-Sun Swiss Grid */}
+      {/* 7-Day Mon-Sun Rounded Pills */}
       <div className="mt-4">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="swiss-index text-swiss-ink3">MON — SUN · 点击切换本周休息日</span>
+        <div className="mb-2 flex items-center justify-between px-0.5">
+          <span className="swiss-index text-swiss-ink3">MON — SUN</span>
           {selectedRest && selectedRest >= today && (
             <button
+              type="button"
               onClick={() => {
                 state.clearWeeklyRestDay(selectedRest);
                 state.toast("已取消本周休息日，恢复正常学习排期", "info");
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-swiss-red hover:underline"
+              className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-swiss-red hover:underline"
             >
-              <XCircle size={12} /> 取消休息日
+              <XCircle size={12} /> 取消
             </button>
           )}
         </div>
@@ -99,29 +98,30 @@ export function WeeklyRestModal({
             return (
               <button
                 key={d}
+                type="button"
                 disabled={disabled}
                 onClick={() => handlePick(d)}
-                className={`relative flex flex-col items-center rounded-2xl border px-1 py-2.5 transition-all ${
+                className={`swiss-press relative flex flex-col items-center rounded-[18px] border px-1 py-2.5 transition-all ${
                   isWeeklyRest
-                    ? "border-swiss-cobalt bg-swiss-cobalt text-white shadow-md"
+                    ? "border-swiss-cobalt bg-gradient-to-b from-blue-500 to-swiss-cobalt text-white shadow-md"
                     : isRedeemed
-                    ? "border-swiss-amber/40 bg-swiss-amberSoft text-swiss-amber"
+                    ? "border-swiss-amber/30 bg-swiss-amberSoft text-swiss-amber"
                     : isChecked
-                    ? "border-swiss-emerald/25 bg-swiss-emeraldSoft/60 text-swiss-emerald"
+                    ? "border-swiss-emerald/25 bg-swiss-emeraldSoft text-swiss-emerald"
                     : isToday
-                    ? "border-swiss-red/50 bg-white text-swiss-ink ring-1 ring-swiss-red/20 hover:border-swiss-cobalt"
+                    ? "border-swiss-red/40 bg-white text-swiss-ink ring-2 ring-swiss-red/15"
                     : disabled
-                    ? "cursor-not-allowed border-swiss-line bg-swiss-bg/60 text-swiss-ink3 opacity-60"
-                    : "border-swiss-line bg-white/80 text-swiss-ink hover:border-swiss-cobalt hover:bg-white"
+                    ? "cursor-not-allowed border-swiss-line bg-swiss-subtle/60 text-swiss-ink3 opacity-55"
+                    : "border-white/90 bg-white/80 text-swiss-ink hover:bg-white"
                 }`}
               >
-                <span className={`text-[10px] font-semibold ${isWeeklyRest ? "text-white/80" : "opacity-65"}`}>
-                  周{weekdayShort(d)}
+                <span className={`font-mono text-[9.5px] font-semibold ${isWeeklyRest ? "text-white/80" : "text-swiss-ink3"}`}>
+                  {weekdayShort(d)}
                 </span>
-                <span className="mt-1 font-mono text-[13px] font-bold tnum">
+                <span className="mt-1 font-mono text-[14px] font-bold tnum">
                   {Number(d.slice(8))}
                 </span>
-                <span className="mt-1.5 flex h-4 items-center justify-center text-[9px] font-semibold">
+                <span className="mt-1.5 flex h-4 items-center justify-center font-mono text-[9.5px] font-bold">
                   {isWeeklyRest ? (
                     <Coffee size={12} />
                   ) : isChecked ? (
@@ -129,11 +129,11 @@ export function WeeklyRestModal({
                   ) : isRedeemed ? (
                     "护盾"
                   ) : isToday ? (
-                    <span className="text-swiss-red">今日</span>
+                    <span className="text-swiss-red">今</span>
                   ) : isPast ? (
                     "—"
                   ) : (
-                    "可选"
+                    "·"
                   )}
                 </span>
               </button>
@@ -145,28 +145,30 @@ export function WeeklyRestModal({
       {/* Quick Action: Rest Today */}
       {!state.checkins[today]?.completedAt && selectedRest !== today && !usedInPast && (
         <button
+          type="button"
           onClick={() => handlePick(today)}
-          className="swiss-btn-ink mt-4 flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-[13px] font-bold"
+          className="swiss-btn-ink mt-4 flex w-full items-center justify-center gap-2 py-3 text-[13px] font-bold"
         >
-          <Coffee size={15} />
-          就选今天（{formatShortDate(today)}）作为本周休息日
+          <Coffee size={14} />
+          选今天（{formatShortDate(today)}）为本周休息日
         </button>
       )}
 
       {/* Extra Rest via Points */}
-      <div className="mt-4 flex items-center justify-between rounded-2xl border border-swiss-line bg-white/65 px-3.5 py-3">
+      <div className="mt-4 flex items-center justify-between rounded-[20px] border border-white/90 bg-white/80 p-3.5">
         <div>
-          <p className="text-[12px] font-bold text-swiss-ink">本周还想多休 1 天？</p>
-          <p className="text-[10.5px] text-swiss-ink3">
-            当前余额 <b className="font-mono text-swiss-ink">{state.points} PTS</b> · 180 PTS 起（紧贴连休自动溢价）
+          <p className="text-[12.5px] font-bold text-swiss-ink">需要额外休息日？</p>
+          <p className="mt-0.5 font-mono text-[10.5px] text-swiss-ink3">
+            余额 {state.points} PTS · 180 PTS 起
           </p>
         </div>
         <button
+          type="button"
           onClick={() => {
             onClose();
             onOpenPoints();
           }}
-          className="swiss-btn-ghost inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11.5px] font-semibold"
+          className="liquid-pill inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold text-swiss-ink"
         >
           <Sparkles size={12} className="text-swiss-red" />
           积分兑换

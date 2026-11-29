@@ -1,30 +1,22 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowRight,
-  BookOpen,
   Calendar,
-  Check,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Coffee,
   Flame,
-  Headphones,
   Info,
-  Layers,
-  PenLine,
   Plus,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Target,
 } from "lucide-react";
 import type { MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
 import { useCloudStore } from "../store/useCloudStore";
 import {
-  formatLessonFull,
   formatLessonShort,
   formatUnitLabel,
   getLesson,
@@ -37,7 +29,6 @@ import {
   weekdayCn,
   weekdayShort,
 } from "../engine/dates";
-import { stageDescription } from "../engine/ebbinghaus";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
   MOJITEST_COMBO_BONUS,
@@ -58,22 +49,25 @@ import {
   getTomorrowPlan,
   getWordBatch,
 } from "../engine/scheduler";
-import { GlassModal, ProgressRing, SectionHeader, SwissTag } from "../components/SwissUI";
+import {
+  AnimatedNumber,
+  GlassModal,
+  LiquidCard,
+  ProgressRing,
+  SectionHeader,
+  SmoothCollapse,
+  SwissCheckbox,
+  SwissSegmented,
+  SwissTag,
+} from "../components/SwissUI";
+import { burstFromEvent } from "../components/SparkBurst";
 import { VocabDrawer } from "../components/VocabDrawer";
 
-const DIM_ICONS = {
-  vocab: BookOpen,
-  grammar: Sparkles,
-  text: PenLine,
-  listening: Headphones,
-  practice: Target,
-};
-
 const MISTAKE_TYPES: Array<{ key: MistakeType; label: string }> = [
-  { key: "particle", label: "助词误用" },
-  { key: "conjugation", label: "动词变形" },
-  { key: "reading", label: "单词读音" },
-  { key: "listening", label: "听力盲区" },
+  { key: "particle", label: "助词" },
+  { key: "conjugation", label: "变形" },
+  { key: "reading", label: "读音" },
+  { key: "listening", label: "听力" },
 ];
 
 export function TodayPage({
@@ -147,11 +141,12 @@ export function TodayPage({
   const [editWordCount, setEditWordCount] = useState(curLessonWordCount);
 
   const examPresets = [
-    { date: "2027-07-04", label: "2027年7月 N2", short: "2027 · 07" },
-    { date: "2027-12-05", label: "2027年12月 N2", short: "2027 · 12" },
+    { date: "2027-07-04", label: "2027年7月 N2", short: "27.07" },
+    { date: "2027-12-05", label: "2027年12月 N2", short: "27.12" },
   ];
 
-  const handleCheckIn = () => {
+  const handleCheckIn = (e: React.MouseEvent<HTMLButtonElement>) => {
+    burstFromEvent(e, { tone: "prism", count: 22, spread: 96 });
     const res = state.checkIn(today);
     if (res.enteredUnitReview) {
       state.toast(
@@ -163,23 +158,39 @@ export function TodayPage({
     }
   };
 
-  const handleMojitestToggle = (kind: "review" | "new") => {
+  const handleMojitestToggle = (
+    kind: "review" | "new",
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
     const res = state.toggleMojitest(kind, today);
-    const label = kind === "review" ? "MOJiTest 单词复习" : "MOJiTest 单词新学";
+    const label = kind === "review" ? "MOJiTest 复习" : "MOJiTest 新学";
     if (res.done) {
+      burstFromEvent(e, {
+        tone: res.comboTriggered ? "prism" : kind === "review" ? "emerald" : "cobalt",
+        count: res.comboTriggered ? 20 : 11,
+        spread: res.comboTriggered ? 84 : 52,
+      });
       if (res.comboTriggered) {
-        state.toast(`MOJiTest 复习 + 新学双修达成！获得 +${res.pointsAwarded} PTS`, "ok");
+        state.toast(`MOJiTest 双修达成！+${res.pointsAwarded} PTS`, "ok");
       } else if (res.pointsAwarded > 0) {
-        state.toast(`${label}已完成！获得 +${res.pointsAwarded} PTS`, "ok");
+        state.toast(`${label}完成 · +${res.pointsAwarded} PTS`, "ok");
       } else {
         state.toast(`已勾选 ${label}`, "info");
       }
     } else {
-      state.toast(`已取消勾选 ${label}`, "info");
+      state.toast(`已取消 ${label}`, "info");
     }
   };
 
-  const handleGrammarBrowse = (rating: "easy" | "hard") => {
+  const handleGrammarBrowse = (
+    rating: "easy" | "hard",
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    burstFromEvent(e, {
+      tone: rating === "easy" ? "emerald" : "prism",
+      count: 14,
+      spread: 62,
+    });
     const res = state.completeDailyGrammarBrowse(
       grammarFocus.lessonId,
       grammarFocus.stageLabel,
@@ -189,15 +200,16 @@ export function TodayPage({
     if (res.pointsAwarded > 0) {
       state.toast(
         rating === "easy"
-          ? `第 ${grammarFocus.lessonId} 课语法已浏览掌握！获得 +${res.pointsAwarded} PTS`
-          : `已标记明日继续强化第 ${grammarFocus.lessonId} 课语法（+${res.pointsAwarded} PTS）`,
+          ? `L${grammarFocus.lessonId} 语法已掌握 · +${res.pointsAwarded} PTS`
+          : `L${grammarFocus.lessonId} 语法已排入明日强化 · +${res.pointsAwarded} PTS`,
         "ok"
       );
     }
   };
 
-  const handleAddMistake = () => {
+  const handleAddMistake = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!mFront.trim()) return;
+    burstFromEvent(e, { tone: "cobalt", count: 8, spread: 40 });
     state.addMistake({
       type: mType,
       front: mFront.trim(),
@@ -212,20 +224,21 @@ export function TodayPage({
   const nextUnitEnd = Math.ceil(state.currentLesson / 4) * 4;
   const lessonsUntilUnitReview =
     state.dayPhase === "Review Day" ? 0 : Math.max(0, nextUnitEnd - state.currentLesson);
+  const taskProgressPct = Math.round((doneTaskCount / Math.max(1, tasks.length)) * 100);
 
   return (
-    <div className="space-y-4 pb-[178px]">
-      {/* ===== SWISS 2-ROW MASTHEAD (RESTORED & PARALLEL TIGHTENED ROW 2) ===== */}
+    <div className="space-y-6 pb-[174px]">
+      {/* ===== CANONICAL 2-ROW PARALLEL MASTHEAD ===== */}
       <header className="anim-enter px-4 pt-3.5">
-        {/* Row 1: Swiss Brand Mark + Ultra-Clean Cloud Sync Telemetry */}
+        {/* Row 1: Brand Mark + Minimal Borderless Cloud Status */}
         <div className="flex items-center justify-between border-b border-swiss-line pb-2">
           <button
             type="button"
             onClick={onOpenCover}
             title="返回液态玻璃封面"
-            className="group flex items-center gap-2 transition hover:opacity-80"
+            className="group flex items-center gap-2 transition hover:opacity-75 active:scale-95"
           >
-            <span className="h-2.5 w-2.5 rounded-[2px] bg-swiss-red transition-transform group-hover:scale-110" />
+            <span className="h-2.5 w-2.5 rounded-[3px] bg-swiss-red shadow-sm transition-transform duration-300 group-hover:scale-110" />
             <span className="swiss-index text-swiss-ink">N2-FLOW</span>
             <span className="font-mono text-[10px] text-swiss-ink3">/ 2.1</span>
           </button>
@@ -248,14 +261,11 @@ export function TodayPage({
               </>
             ) : cloudStatus === "synced" ? (
               <>
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-swiss-emerald opacity-40" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-swiss-emerald" />
-                </span>
+                <span className="h-1.5 w-1.5 rounded-full bg-swiss-emerald" />
                 <span className="font-mono tracking-[0.06em] text-swiss-ink2 group-hover:text-swiss-ink">
                   CLOUD
                 </span>
-                <span className="text-swiss-ink3/60">·</span>
+                <span className="text-swiss-ink3/50">·</span>
                 <span className="text-[10.5px] text-swiss-ink3 group-hover:text-swiss-ink2">
                   已同步
                 </span>
@@ -269,14 +279,14 @@ export function TodayPage({
           </button>
         </div>
 
-        {/* Row 2: Narrowed Parallel Date & Unified Segmented Frosted Bar */}
-        <div className="mt-2 flex items-center justify-between gap-2">
+        {/* Row 2: Strictly Parallel Date + Unified Frosted Pill Capsule */}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <h1 className="font-mono text-[26px] font-extrabold leading-none tracking-[-0.04em] text-swiss-ink tnum">
               {String(todayDate.getMonth() + 1).padStart(2, "0")}.
               {String(todayDate.getDate()).padStart(2, "0")}
             </h1>
-            <span className="text-[12px] font-semibold leading-none text-swiss-ink2">
+            <span className="text-[12.5px] font-semibold leading-none text-swiss-ink2">
               {weekdayCn(today)}
             </span>
             <span className="font-mono text-[10.5px] font-medium leading-none text-swiss-ink3">
@@ -284,23 +294,24 @@ export function TodayPage({
             </span>
           </div>
 
-          <div className="glass-panel flex items-stretch divide-x divide-swiss-line overflow-hidden rounded-[12px]">
+          <div className="liquid-pill flex items-stretch divide-x divide-swiss-line overflow-hidden rounded-full">
             <button
               type="button"
               onClick={onOpenPoints}
-              className="flex items-baseline gap-1 px-2.5 py-1.5 transition hover:bg-white/75"
+              className="flex items-baseline gap-1 px-3 py-1.5 transition hover:bg-white/75"
               title="打开积分与兑换商店"
             >
-              <span className="font-mono text-[13.5px] font-extrabold leading-none text-swiss-ink tnum">
-                {state.points}
-              </span>
+              <AnimatedNumber
+                value={state.points}
+                className="font-mono text-[13.5px] font-extrabold leading-none text-swiss-ink"
+              />
               <span className="font-mono text-[9px] font-bold text-swiss-red">PTS</span>
             </button>
 
             <button
               type="button"
               onClick={onOpenWeeklyRest}
-              className="flex items-center gap-1 px-2.5 py-1.5 transition hover:bg-white/75"
+              className="flex items-center gap-1 px-3 py-1.5 transition hover:bg-white/75"
               title={streak.todayProtectedRest ? "今日休假护盾保护中，不断卡" : "连续打卡天数"}
             >
               {streak.todayProtectedRest ? (
@@ -308,46 +319,48 @@ export function TodayPage({
               ) : (
                 <Flame size={12} className="text-swiss-red" />
               )}
-              <span className="font-mono text-[13px] font-extrabold leading-none text-swiss-ink tnum">
-                {streak.current}
-              </span>
+              <AnimatedNumber
+                value={streak.current}
+                className="font-mono text-[13px] font-extrabold leading-none text-swiss-ink"
+              />
               <span className="text-[10px] font-semibold text-swiss-ink3">天</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* ===== 00 // COUNTDOWN & KPI SWISS GRID CARD ===== */}
+      {/* ===== 00 // LIQUID GLASS COUNTDOWN & TELEMETRY HERO ===== */}
       <section className="anim-enter-d1 px-4">
-        <div className="glass-panel overflow-hidden rounded-[24px]">
-          <div className="grid grid-cols-[1fr_114px] divide-x divide-swiss-line">
-            <div className="p-4">
+        <LiquidCard>
+          <div className="grid grid-cols-[1fr_102px] gap-3 p-5 pb-4">
+            <div>
               <p className="swiss-index text-swiss-ink3">TARGET // {exam.label}</p>
-              <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="font-mono text-[44px] font-extrabold leading-none tracking-[-0.05em] text-swiss-ink tnum">
-                  {exam.days}
+              <div className="mt-2.5 flex items-baseline gap-2">
+                <AnimatedNumber
+                  value={exam.days}
+                  className="font-mono text-[58px] font-extrabold leading-[0.88] tracking-[-0.06em] text-swiss-ink sm:text-[64px]"
+                />
+                <span className="font-mono text-[11px] font-bold tracking-[0.16em] text-swiss-red">
+                  DAYS
                 </span>
-                <span className="text-[12px] font-semibold text-swiss-ink3">DAYS LEFT</span>
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-swiss-ink2">
-                预计{" "}
-                <strong className="font-mono font-bold text-swiss-ink">
-                  {formatShortDate(exam.finishDate)}
-                </strong>{" "}
-                学完 80 课 ·{" "}
+              <div className="mt-3 flex items-center gap-2 font-mono text-[11px] text-swiss-ink2 tnum">
+                <span>完课 {formatShortDate(exam.finishDate)}</span>
+                <span className="text-swiss-ink3/40">·</span>
                 <span
                   className={
                     exam.slack >= 30
-                      ? "font-semibold text-swiss-emerald"
-                      : "font-semibold text-swiss-red"
+                      ? "font-bold text-swiss-emerald"
+                      : "font-bold text-swiss-red"
                   }
                 >
-                  {exam.slack >= 0 ? `余 ${exam.slack} 天缓冲` : `紧缺 ${-exam.slack} 天`}
+                  {exam.slack >= 0 ? `余 ${exam.slack}d` : `缺 ${-exam.slack}d`}
                 </span>
-              </p>
+              </div>
             </div>
 
-            <div className="flex flex-col justify-center gap-1.5 bg-white/45 p-2.5">
+            {/* Concentric Rounded Exam Switcher Pills */}
+            <div className="flex flex-col justify-center gap-2">
               {examPresets.map((preset) => {
                 const active = state.settings.examDate === preset.date;
                 const dLeft = Math.max(
@@ -359,18 +372,19 @@ export function TodayPage({
                 return (
                   <button
                     key={preset.date}
+                    type="button"
                     onClick={() => {
                       state.setExam(preset.date, preset.label);
                       state.toast(`目标考试已切换为 ${preset.label}`, "info");
                     }}
-                    className={`rounded-xl px-2.5 py-2 text-left transition ${
+                    className={`swiss-press rounded-[18px] px-3 py-2 text-left transition-all ${
                       active
-                        ? "bg-swiss-ink text-white shadow-glass-dark"
-                        : "border border-swiss-line bg-white/75 text-swiss-ink2 hover:bg-white"
+                        ? "bg-gradient-to-br from-[#202430] to-[#111318] text-white shadow-glass-ink"
+                        : "border border-white/90 bg-white/75 text-swiss-ink2 hover:bg-white"
                     }`}
                   >
-                    <span className="block font-mono text-[9.5px] opacity-70">{preset.short}</span>
-                    <span className="mt-0.5 block font-mono text-[12.5px] font-bold tnum">
+                    <span className="block font-mono text-[9.5px] opacity-65">{preset.short}</span>
+                    <span className="mt-0.5 block font-mono text-[13.5px] font-bold leading-none tnum">
                       {dLeft}d
                     </span>
                   </button>
@@ -379,204 +393,183 @@ export function TodayPage({
             </div>
           </div>
 
-          {/* 3-Column Metrics Strip */}
+          {/* Flowing Prism Progress Bar */}
+          <div className="px-5 pb-4">
+            <div className="h-[6px] w-full overflow-hidden rounded-full bg-swiss-ink/[0.06]">
+              <div
+                className="liquid-progress-fill h-full rounded-full transition-all duration-700"
+                style={{
+                  width: `${Math.max(5, overall.pct)}%`,
+                  transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* 3-Column Translucent KPI Strip */}
           <div className="grid grid-cols-3 divide-x divide-swiss-line border-t border-swiss-line bg-white/35">
-            <div className="px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-swiss-ink3">课程进度</p>
-              <p className="mt-0.5 flex items-baseline gap-1">
-                <span className="font-mono text-[17px] font-bold text-swiss-ink tnum">
+            <div className="px-4 py-3">
+              <p className="font-mono text-[9.5px] font-semibold tracking-[0.12em] text-swiss-ink3">
+                PROGRESS
+              </p>
+              <div className="mt-1 flex items-baseline gap-1 font-mono tnum">
+                <span className="text-[19px] font-extrabold leading-none text-swiss-ink">
                   {overall.done}
                 </span>
-                <span className="font-mono text-[10.5px] text-swiss-ink3">/ {overall.total}</span>
-              </p>
+                <span className="text-[11px] text-swiss-ink3">/{overall.total}</span>
+              </div>
             </div>
-            <div className="px-3.5 py-2.5">
-              <p className="text-[10px] font-medium text-swiss-ink3">MOJi · 语法</p>
-              <p className="mt-0.5 flex items-baseline gap-1">
-                <span className="font-mono text-[17px] font-bold text-swiss-ink tnum">
+
+            <div className="px-4 py-3">
+              <p className="font-mono text-[9.5px] font-semibold tracking-[0.12em] text-swiss-ink3">
+                MOJI · SRS
+              </p>
+              <div className="mt-1 flex items-center gap-2 font-mono tnum">
+                <span className="text-[19px] font-extrabold leading-none text-swiss-ink">
                   {mojiCount}/2
                 </span>
                 <span
-                  className={`text-[10px] font-semibold ${
-                    grammarFocus.browsedToday ? "text-swiss-emerald" : "text-swiss-cobalt"
+                  title={grammarFocus.browsedToday ? "今日语法已完成" : "今日语法待浏览"}
+                  className={`h-2 w-2 rounded-full ${
+                    grammarFocus.browsedToday
+                      ? "bg-swiss-emerald shadow-[0_0_8px_rgba(5,150,105,0.6)]"
+                      : "bg-swiss-cobalt shadow-[0_0_8px_rgba(37,99,235,0.5)]"
                   }`}
-                >
-                  {grammarFocus.browsedToday ? "语法✓" : "语法待览"}
-                </span>
-              </p>
+                />
+              </div>
             </div>
+
             <button
+              type="button"
               onClick={onOpenPoints}
-              className="px-3.5 py-2.5 text-left transition hover:bg-white/60"
+              className="swiss-press px-4 py-3 text-left transition hover:bg-white/60"
             >
-              <p className="text-[10px] font-medium text-swiss-ink3">主线打卡奖励</p>
-              <p className="mt-0.5 flex items-baseline gap-1">
-                <span className="font-mono text-[17px] font-bold text-swiss-red tnum">
+              <p className="font-mono text-[9.5px] font-semibold tracking-[0.12em] text-swiss-ink3">
+                REWARD
+              </p>
+              <div className="mt-1 flex items-baseline gap-0.5 font-mono tnum">
+                <span className="text-[19px] font-extrabold leading-none text-swiss-red">
                   +{rewardPreview.total}
                 </span>
-                <span className="font-mono text-[10px] text-swiss-ink3">PTS</span>
-              </p>
+                <span className="text-[10px] font-bold text-swiss-ink3">P</span>
+              </div>
             </button>
           </div>
 
-          {/* Progress Bar + Weekly Rest Quick Strip */}
-          <div className="border-t border-swiss-line px-4 pb-3.5 pt-2.5">
-            <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
-              <span className="font-semibold text-swiss-ink2">
-                总通关率 <b className="font-mono text-swiss-ink">{overall.pct}%</b>
-                <span className="mx-1.5 text-swiss-ink3">·</span>
-                {lessonsUntilUnitReview === 0 ? (
-                  <span className="font-semibold text-swiss-cobalt">单元复盘日已触发</span>
-                ) : (
-                  <span className="text-swiss-ink3">
-                    距第 {Math.ceil(nextUnitEnd / 4)} 单元复盘（L{nextUnitEnd}后）还差{" "}
-                    <b className="font-mono text-swiss-ink">{lessonsUntilUnitReview}</b> 课
-                  </span>
-                )}
+          {/* Minimalist Single-Line Weekly Rest & Unit Row */}
+          <button
+            type="button"
+            onClick={onOpenWeeklyRest}
+            className="swiss-row-interactive flex w-full items-center justify-between gap-2 border-t border-swiss-line bg-white/45 px-5 py-3 text-left"
+          >
+            <div className="flex min-w-0 items-center gap-2 text-[11.5px]">
+              <Coffee size={13} className="shrink-0 text-swiss-cobalt" />
+              <span className="truncate font-semibold text-swiss-ink">
+                {weeklyRestDate
+                  ? `本周休息 ${formatShortDate(weeklyRestDate)} 周${weekdayShort(weeklyRestDate)}`
+                  : "本周休息日未选"}
+              </span>
+              <span className="text-swiss-ink3/40">·</span>
+              <span className="shrink-0 font-mono text-[10.5px] text-swiss-ink3">
+                {lessonsUntilUnitReview === 0 ? "复盘日" : `距复盘 ${lessonsUntilUnitReview} 课`}
               </span>
             </div>
-            <div className="h-[6px] overflow-hidden rounded-full bg-swiss-ink/[0.08]">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-swiss-red via-rose-500 to-orange-500 transition-all duration-700"
-                style={{ width: `${Math.max(4, overall.pct)}%` }}
-              />
-            </div>
-
-            {/* Weekly Self-Selected Rest Day Bar */}
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-swiss-cobalt/15 bg-gradient-to-r from-blue-50/80 via-white/70 to-white/60 px-3 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Coffee size={14} className="shrink-0 text-swiss-cobalt" />
-                <div className="min-w-0">
-                  <p className="truncate text-[11.5px] font-bold text-swiss-ink">
-                    {weeklyRestDate
-                      ? `本周休息日：${formatShortDate(weeklyRestDate)}（周${weekdayShort(weeklyRestDate)}）`
-                      : "本周可自主选 1 天免费休息日"}
-                  </p>
-                  <p className="text-[10px] text-swiss-ink3">
-                    受护盾保护，不打断连续打卡 · 当前连击 {streak.current} 天
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={onOpenWeeklyRest}
-                className="shrink-0 rounded-lg bg-swiss-cobalt px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:opacity-90"
-              >
-                {weeklyRestDate ? "修改" : "去选择"}
-              </button>
-            </div>
-          </div>
-        </div>
+            <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-swiss-cobaltSoft px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-swiss-cobalt">
+              {weeklyRestDate ? "修改" : "设置"}
+              <ArrowRight size={10} />
+            </span>
+          </button>
+        </LiquidCard>
       </section>
 
-      {/* ===== 01 // TODAY'S MAIN QUEST ===== */}
+      {/* ===== 01 // TODAY'S MAIN QUEST & 5D CHECKLIST ===== */}
       <section className="anim-enter-d2 px-4">
         <SectionHeader
           index="01"
           title="今日主线"
-          sub={
-            todayDone
-              ? `今日已打卡 · 明日预告：${
-                  tomorrowPlan.type === "unit-review"
-                    ? tomorrowPlan.unitLabel
-                    : tomorrowPlan.type === "rest"
-                    ? tomorrowPlan.phaseLabel
-                    : `${formatLessonShort(tomorrowPlan.lessonId)} ${tomorrowPlan.phaseLabel}`
-                }`
-              : isUnitReview
-              ? "每 4 课自动触发 · 巩固整个单元的阅读、会话与语法"
-              : isRestDay
-              ? "主线已暂停顺延，安心休息不断卡"
-              : `新标日 ${lesson?.level ?? "N5"} · 第 ${lesson?.unit ?? 1} 单元`
-          }
           right={
-            !isRestDay && !isUnitReview && !todayDone && (
+            !isRestDay && !isUnitReview && !todayDone ? (
               <button
+                type="button"
                 onClick={() => {
                   setEditWordCount(curLessonWordCount);
                   setShowAdjustModal(true);
                 }}
-                className="swiss-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-ink2"
               >
-                <SlidersHorizontal size={12} />
-                调整本课
+                <SlidersHorizontal size={11} />
+                调整
               </button>
-            )
+            ) : undefined
           }
         />
 
-        <div className="glass-panel rounded-[24px] p-4">
+        <LiquidCard>
           {isRestDay ? (
-            <div className="space-y-3">
+            <div className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SwissTag
-                      tone={
-                        todayPlan.restKind === "weekly"
-                          ? "cobalt"
-                          : todayPlan.restKind === "force-majeure"
-                          ? "emerald"
-                          : "amber"
-                      }
-                    >
-                      <ShieldCheck size={11} />
-                      {todayPlan.restKind === "weekly"
-                        ? "每周自主休息日 · 不断卡"
-                        : todayPlan.restKind === "redeemed"
-                        ? "积分护盾休息 · 不断卡"
+                  <SwissTag
+                    tone={
+                      todayPlan.restKind === "weekly"
+                        ? "cobalt"
                         : todayPlan.restKind === "force-majeure"
-                        ? "急事/不可抗力延后 · 免扣分"
-                        : "顺延休息日"}
-                    </SwissTag>
-                  </div>
-                  <h3 className="mt-2 text-[17px] font-bold tracking-tight text-swiss-ink">
-                    今天好好充电，主线自动顺延至明日
+                        ? "emerald"
+                        : "amber"
+                    }
+                  >
+                    <ShieldCheck size={10} />
+                    {todayPlan.restKind === "weekly"
+                      ? "自主休息"
+                      : todayPlan.restKind === "redeemed"
+                      ? "护盾休息"
+                      : todayPlan.restKind === "force-majeure"
+                      ? "急事调期"
+                      : "顺延"}
+                  </SwissTag>
+                  <h3 className="mt-3 text-[20px] font-bold tracking-[-0.025em] text-swiss-ink">
+                    今日休假 · 主线顺延
                   </h3>
-                  <p className="mt-1 text-[12px] leading-relaxed text-swiss-ink2">
-                    你的连续打卡纪录（<b>{streak.current} 天</b>）正受护盾保护，不会清零。如果轻松有余力，也可以随手把下方 MOJiTest 或今日一课语法浏览顺手点亮拿积分。
+                  <p className="mt-1.5 text-[12.5px] text-swiss-ink2">
+                    连击 <b className="font-mono text-swiss-ink">{streak.current}</b> 天受护盾保护 · 明日{" "}
+                    <b className="text-swiss-ink">{formatLessonShort(tomorrowPlan.lessonId)}</b>
                   </p>
                 </div>
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-swiss-cobaltSoft text-swiss-cobalt">
-                  <Coffee size={22} />
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-swiss-cobaltSoft text-swiss-cobalt">
+                  <Coffee size={20} />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border border-swiss-line bg-white/70 px-3 py-2 text-[11.5px]">
-                <span className="text-swiss-ink3">
-                  明日恢复：<b className="text-swiss-ink">{formatLessonFull(tomorrowPlan.lessonId)}</b>{" "}
-                  ({tomorrowPlan.phaseLabel})
-                </span>
-                {todayPlan.restKind === "weekly" && (
+              {todayPlan.restKind === "weekly" && (
+                <div className="mt-4 border-t border-swiss-line pt-3">
                   <button
+                    type="button"
                     onClick={onOpenWeeklyRest}
-                    className="font-semibold text-swiss-cobalt hover:underline"
+                    className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-swiss-cobalt hover:underline"
                   >
-                    改期/取消
+                    改期或取消休息日 <ArrowRight size={11} />
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           ) : isUnitReview ? (
-            <div className="space-y-3">
+            <div className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SwissTag tone="cobalt">每 4 课单元复盘日</SwissTag>
-                    <SwissTag tone="red">通关 +15 PTS</SwissTag>
-                    {todayDone && <SwissTag tone="emerald">今日已完成 ✓</SwissTag>}
+                  <div className="flex items-center gap-1.5">
+                    <SwissTag tone="cobalt">UNIT {todayPlan.unitIndex}</SwissTag>
+                    <SwissTag tone="red">+15 PTS</SwissTag>
+                    {todayDone && <SwissTag tone="emerald">已打卡</SwissTag>}
                   </div>
-                  <h3 className="mt-2 text-[17px] font-bold tracking-tight text-swiss-ink">
+                  <h3 className="mt-2.5 text-[20px] font-bold leading-snug tracking-[-0.025em] text-swiss-ink">
                     {todayPlan.unitLabel ?? formatUnitLabel(todayPlan.lessonId)}
                   </h3>
-                  <p className="mt-1 text-[12px] text-swiss-ink2">
-                    覆盖范围：第 {todayPlan.unitLessons?.[0]}–
-                    {todayPlan.unitLessons?.[todayPlan.unitLessons.length - 1]} 课综合复盘（阅读文 · 场景对话 · 词语之泉 · 语法自测）
+                  <p className="mt-1 font-mono text-[11px] text-swiss-ink3">
+                    L{todayPlan.unitLessons?.[0]}–L
+                    {todayPlan.unitLessons?.[todayPlan.unitLessons.length - 1]} · 阅读 · 会话 · 词语 · 自测
                   </p>
                 </div>
-                <ProgressRing
-                  value={Math.round((doneTaskCount / Math.max(1, tasks.length)) * 100)}
-                  color="#1D4ED8"
-                >
+                <ProgressRing value={taskProgressPct} color="#2563EB" size={48}>
                   <span className="font-mono text-[11px] font-bold text-swiss-ink tnum">
                     {doneTaskCount}/{tasks.length}
                   </span>
@@ -585,443 +578,462 @@ export function TodayPage({
             </div>
           ) : (
             <div>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SwissTag tone="red">
-                      {todayPlan.phaseLabel} · 第 {todayPlan.phaseIndex + 1}/{todayPlan.phaseTotal} 天
-                    </SwissTag>
-                    <SwissTag tone="ink">{formatLessonShort(todayPlan.lessonId)}</SwissTag>
-                    {isUnitEndLesson(todayPlan.lessonId) && (
-                      <SwissTag tone="cobalt">学完触发单元复盘</SwissTag>
-                    )}
-                    {todayDone && <SwissTag tone="emerald">今日已打卡 ✓</SwissTag>}
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <SwissTag tone="red">
+                        L{String(todayPlan.lessonId).padStart(2, "0")} · {todayPlan.phaseLabel}
+                      </SwissTag>
+                      <span className="font-mono text-[10.5px] font-semibold text-swiss-ink3 tnum">
+                        {todayPlan.phaseIndex + 1}/{todayPlan.phaseTotal}
+                      </span>
+                      {todayDone && <SwissTag tone="emerald">已打卡</SwissTag>}
+                    </div>
+
+                    <h3 className="mt-2.5 text-[21px] font-bold leading-[1.24] tracking-[-0.03em] text-swiss-ink">
+                      {lesson?.title ?? `第 ${todayPlan.lessonId} 课`}
+                    </h3>
+
+                    <p className="mt-1.5 font-mono text-[11px] text-swiss-ink3 tnum">
+                      {lesson?.book} · 词批 {wordBatch.from}–{wordBatch.to}（{wordBatch.size} 词）
+                      {isUnitEndLesson(todayPlan.lessonId) ? " · 课后单元复盘" : ""}
+                    </p>
                   </div>
-                  <h3 className="mt-2 text-[17px] font-bold leading-snug tracking-[-0.02em] text-swiss-ink">
-                    {lesson?.title ?? `第 ${todayPlan.lessonId} 课`}
-                  </h3>
-                  <p className="mt-1 font-mono text-[11px] text-swiss-ink3">
-                    共 {wordBatch.total} 词 ÷ {wordBatch.batches} 天 · 今日第 {wordBatch.batch} 批（第{" "}
-                    {wordBatch.from}–{wordBatch.to} 词，共 {wordBatch.size} 词）
-                  </p>
+
+                  <ProgressRing value={taskProgressPct} color="#E11D48" size={48}>
+                    <span className="font-mono text-[11px] font-bold text-swiss-ink tnum">
+                      {doneTaskCount}/{tasks.length}
+                    </span>
+                  </ProgressRing>
                 </div>
 
-                <ProgressRing
-                  value={Math.round((doneTaskCount / Math.max(1, tasks.length)) * 100)}
-                >
-                  <span className="font-mono text-[11px] font-bold text-swiss-ink tnum">
-                    {doneTaskCount}/{tasks.length}
-                  </span>
-                </ProgressRing>
+                {/* Soft Frosted Grammar Chips */}
+                {lesson && lesson.grammar.length > 0 && (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {lesson.grammar.map((g, idx) => (
+                      <span
+                        key={idx}
+                        className="rounded-full border border-white/95 bg-white/80 px-3 py-1 font-jp text-[11.5px] font-medium text-swiss-ink shadow-sm"
+                      >
+                        {g}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {todayDone && (
+                  <div className="mt-4 flex items-center justify-between rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2.5 text-[11.5px]">
+                    <span className="flex items-center gap-1.5 font-semibold text-swiss-emerald">
+                      <CheckCircle2 size={14} /> 已打卡 +{checkinRec?.pointsAwarded ?? 0} PTS
+                    </span>
+                    <span className="flex items-center gap-1 font-mono text-[11px] text-swiss-ink2">
+                      明日 <ArrowRight size={11} />{" "}
+                      {tomorrowPlan.type === "unit-review"
+                        ? `第${tomorrowPlan.unitIndex}单元复盘`
+                        : tomorrowPlan.type === "rest"
+                        ? "休息日"
+                        : `L${tomorrowPlan.lessonId} ${tomorrowPlan.phaseLabel}`}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {lesson && lesson.grammar.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {lesson.grammar.map((g, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-lg border border-swiss-line bg-white/75 px-2 py-1 font-jp text-[11px] font-medium text-swiss-ink2"
-                    >
-                      {g}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {todayDone && (
-                <div className="mt-3 flex items-center justify-between rounded-xl border border-swiss-emerald/25 bg-swiss-emeraldSoft px-3 py-2 text-[11.5px] text-swiss-ink">
-                  <span className="flex items-center gap-1.5 font-semibold text-swiss-emerald">
-                    <CheckCircle2 size={14} /> 今日主线已打卡（+{checkinRec?.pointsAwarded ?? 0} PTS）
-                  </span>
-                  <span className="flex items-center gap-1 font-medium text-swiss-ink2">
-                    明日 <ArrowRight size={12} />{" "}
-                    {tomorrowPlan.type === "unit-review"
-                      ? `第${tomorrowPlan.unitIndex}单元复盘`
-                      : tomorrowPlan.type === "rest"
-                      ? "休息日"
-                      : `L${tomorrowPlan.lessonId} ${tomorrowPlan.phaseLabel}`}
-                  </span>
-                </div>
-              )}
-
+              {/* Smooth-Expanding Lesson Vocab Drawer */}
               {lesson && lesson.vocab.length > 0 && (
-                <div className="mt-3 border-t border-swiss-line pt-2.5">
+                <div className="border-t border-swiss-line bg-white/35">
                   <button
+                    type="button"
                     onClick={() => setShowVocab((v) => !v)}
-                    className="flex w-full items-center justify-between text-[12px] font-semibold text-swiss-ink hover:text-swiss-red"
+                    className="swiss-row-interactive flex w-full items-center justify-between px-5 py-3 text-[12px] font-semibold text-swiss-ink"
                   >
-                    <span className="flex items-center gap-1.5">
-                      <BookOpen size={14} className="text-swiss-red" />
-                      本课词表 · 今日第 {wordBatch.batch} 批 {wordBatch.size} 词（含发音 & 自测遮罩）
+                    <span className="flex items-center gap-2">
+                      <span className="rounded-full bg-swiss-redSoft px-2 py-0.5 font-mono text-[9.5px] font-bold text-swiss-red">
+                        VOCAB
+                      </span>
+                      <span>本课词表 · 今日 {wordBatch.size} 词</span>
                     </span>
-                    {showVocab ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    <ChevronDown
+                      size={15}
+                      className={`text-swiss-ink3 transition-transform duration-300 ${
+                        showVocab ? "rotate-180 text-swiss-ink" : ""
+                      }`}
+                    />
                   </button>
-                  {showVocab && (
-                    <VocabDrawer vocab={lesson.vocab} batch={wordBatch} defaultBatchOnly />
-                  )}
+                  <SmoothCollapse open={showVocab}>
+                    <div className="px-4 pb-4">
+                      <VocabDrawer vocab={lesson.vocab} batch={wordBatch} defaultBatchOnly />
+                    </div>
+                  </SmoothCollapse>
                 </div>
               )}
             </div>
           )}
-        </div>
+        </LiquidCard>
+
+        {/* Five-Dimension Expressive Glass Checklist */}
+        {!isRestDay && (
+          <div className="mt-3.5">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-swiss-ink3">
+                  五维任务
+                </span>
+                {!todayDone && <SwissTag tone="red">全满 +5P</SwissTag>}
+              </div>
+              {!todayDone && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (!allTasksDone) {
+                      burstFromEvent(e, { tone: "prism", count: 14, spread: 64 });
+                    }
+                    tasks.forEach((t) => state.setTaskDone(today, t.id, !allTasksDone));
+                  }}
+                  className="text-[11px] font-semibold text-swiss-ink2 transition hover:text-swiss-red"
+                >
+                  {allTasksDone ? "取消全选" : "一键全选"}
+                </button>
+              )}
+            </div>
+
+            <LiquidCard>
+              <div className="divide-y divide-swiss-line">
+                {tasks.map((task, idx) => {
+                  const checked = todayDone || checkedIds.includes(task.id);
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={(e) => {
+                        if (!checked) {
+                          burstFromEvent(e, { tone: "red", count: 9, spread: 44 });
+                        }
+                        state.toggleTask(task.id);
+                      }}
+                      disabled={todayDone}
+                      className={`swiss-row-interactive group flex w-full items-start gap-3.5 px-4 py-3.5 text-left ${
+                        checked ? "bg-white/30" : ""
+                      }`}
+                    >
+                      <div className="pt-0.5">
+                        <SwissCheckbox checked={checked} tone="red" />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="font-mono text-[10px] font-semibold text-swiss-ink3">
+                              0{idx + 1}
+                            </span>
+                            <span
+                              className={`text-[14px] font-semibold tracking-[-0.015em] transition-colors ${
+                                checked ? "text-swiss-ink3 line-through" : "text-swiss-ink"
+                              }`}
+                            >
+                              {task.title}
+                            </span>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-swiss-ink/[0.05] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-swiss-ink3">
+                            {task.dimLabel}
+                          </span>
+                        </div>
+                        <p
+                          className={`mt-1 text-[12px] leading-relaxed transition-opacity ${
+                            checked ? "text-swiss-ink3/65" : "text-swiss-ink2"
+                          }`}
+                        >
+                          {task.detail}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </LiquidCard>
+          </div>
+        )}
       </section>
 
-      {/* ===== 02 // MOJITEST CROSS-STUDY + DAILY 1-LESSON EBBINGHAUS GRAMMAR ===== */}
-      <section className="anim-enter-d2 px-4">
+      {/* ===== 02 // MOJITEST + DAILY 1-LESSON EBBINGHAUS GRAMMAR ===== */}
+      <section className="anim-enter-d3 px-4">
         <SectionHeader
           index="02"
-          title="MOJiTest 交叉词库 · 每日一课语法"
-          sub="与主线并行推进：MOJiTest 打卡领主力词库积分 · 每天直呈 1 课记忆曲线语法重点"
+          title="词库 · 语法"
           right={
             <button
+              type="button"
               onClick={() => setShowAlgoModal(true)}
-              className="swiss-btn-ghost inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10.5px] font-semibold"
+              className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-ink2"
             >
-              <Info size={12} /> 规则说明
+              <Info size={11} />
+              规则
             </button>
           }
         />
 
-        <div className="space-y-3">
-          {/* Part A: MOJiTest Daily Dual Checkoff Card */}
-          <div className="glass-panel rounded-[22px] p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <span className="swiss-index text-swiss-cobalt">MOJITEST // 每日单词打卡</span>
+        {/* Part A: MOJiTest Plump Rounded Liquid Glass Tiles */}
+        <div className="grid grid-cols-2 gap-3">
+          <LiquidCard
+            className={`!rounded-[24px] transition-all duration-300 ${
+              mojiReviewDone ? "!border-swiss-emerald/35 !bg-swiss-emeraldSoft/85" : ""
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => handleMojitestToggle("review", e)}
+              className="swiss-press group flex w-full flex-col justify-between p-4 text-left"
+            >
+              <div className="flex items-center justify-between">
+                <SwissCheckbox checked={mojiReviewDone} tone="emerald" />
+                <span className="rounded-full bg-swiss-emeraldSoft px-2 py-0.5 font-mono text-[10.5px] font-bold text-swiss-emerald">
+                  +{MOJITEST_REVIEW_POINTS}P
+                </span>
               </div>
-              <SwissTag tone={mojiCount === 2 ? "emerald" : "ink"}>
-                {mojiCount === 2
-                  ? `双修达成 +${MOJITEST_REVIEW_POINTS + MOJITEST_NEW_POINTS + MOJITEST_COMBO_BONUS} PTS`
-                  : `双完成额外 +${MOJITEST_COMBO_BONUS} PTS`}
-              </SwissTag>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {/* Review Toggle */}
-              <button
-                onClick={() => handleMojitestToggle("review")}
-                className={`group flex flex-col justify-between rounded-2xl border p-3 text-left transition-all ${
-                  mojiReviewDone
-                    ? "border-swiss-emerald/35 bg-swiss-emeraldSoft shadow-sm"
-                    : "border-swiss-line bg-white/75 hover:border-swiss-ink/30 hover:bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
-                      mojiReviewDone
-                        ? "border-swiss-emerald bg-swiss-emerald text-white"
-                        : "border-swiss-ink/25 bg-white"
-                    }`}
-                  >
-                    {mojiReviewDone && <Check size={13} strokeWidth={3} />}
-                  </span>
-                  <span className="font-mono text-[11px] font-bold text-swiss-emerald">
-                    +{MOJITEST_REVIEW_POINTS} PTS
-                  </span>
-                </div>
-                <div className="mt-2.5">
-                  <p className="text-[13px] font-bold text-swiss-ink">MOJiTest 单词复习</p>
-                  <p className="mt-0.5 text-[10.5px] text-swiss-ink3">
-                    {mojiReviewDone ? "今日复习已打卡 ✓" : "完成今日 MOJi 复习任务"}
-                  </p>
-                </div>
-              </button>
-
-              {/* New Words Toggle */}
-              <button
-                onClick={() => handleMojitestToggle("new")}
-                className={`group flex flex-col justify-between rounded-2xl border p-3 text-left transition-all ${
-                  mojiNewDone
-                    ? "border-swiss-cobalt/35 bg-swiss-cobaltSoft shadow-sm"
-                    : "border-swiss-line bg-white/75 hover:border-swiss-ink/30 hover:bg-white"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
-                      mojiNewDone
-                        ? "border-swiss-cobalt bg-swiss-cobalt text-white"
-                        : "border-swiss-ink/25 bg-white"
-                    }`}
-                  >
-                    {mojiNewDone && <Check size={13} strokeWidth={3} />}
-                  </span>
-                  <span className="font-mono text-[11px] font-bold text-swiss-cobalt">
-                    +{MOJITEST_NEW_POINTS} PTS
-                  </span>
-                </div>
-                <div className="mt-2.5">
-                  <p className="text-[13px] font-bold text-swiss-ink">MOJiTest 单词新学</p>
-                  <p className="mt-0.5 text-[10.5px] text-swiss-ink3">
-                    {mojiNewDone ? "今日新词已打卡 ✓" : "完成今日 MOJi 新学词组"}
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Part B: Single-Lesson Ebbinghaus Grammar Focus (DIRECTLY PRESENTED) */}
-          <div className="glass-panel rounded-[22px] p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <SwissTag tone={grammarFocus.browsedToday ? "emerald" : "red"}>
-                    <Layers size={10} /> 记忆曲线 · {grammarFocus.stageLabel}
-                  </SwissTag>
-                  <SwissTag tone="ink">每日 1 课语法直呈</SwissTag>
-                  {grammarFocus.overdueDays > 0 && !grammarFocus.browsedToday && (
-                    <SwissTag tone="amber">优先复习</SwissTag>
-                  )}
-                </div>
-                <h3 className="mt-2 text-[15px] font-bold tracking-tight text-swiss-ink">
-                  {formatLessonFull(grammarFocus.lessonId)}
-                </h3>
-                <p className="mt-0.5 text-[11px] text-swiss-ink3">
-                  {stageDescription(grammarFocus.stageLabel) || "按艾宾浩斯遗忘曲线精选今日单课语法"}
-                  {grammarFocus.queuedCount > 0 &&
-                    ` · 其余 ${grammarFocus.queuedCount} 课已平滑排入后续天数`}
+              <div className="mt-5">
+                <p className="text-[15px] font-bold tracking-[-0.02em] text-swiss-ink">
+                  MOJi 复习
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] font-medium text-swiss-ink3">
+                  {mojiReviewDone ? "DONE ✓" : "DAILY REVIEW"}
                 </p>
               </div>
-              <span className="shrink-0 rounded-lg border border-swiss-line bg-white/80 px-2 py-1 font-mono text-[10.5px] font-bold text-swiss-ink">
-                +{DAILY_GRAMMAR_BROWSE_POINTS} PTS
-              </span>
-            </div>
+            </button>
+          </LiquidCard>
 
-            {/* Directly Rendered Core Grammar Points (No hidden accordion!) */}
-            {grammarLesson && grammarLesson.grammar.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                {grammarLesson.grammar.map((point, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2.5 rounded-xl border border-swiss-line bg-white/80 px-3 py-2.5"
-                  >
-                    <span className="mt-0.5 font-mono text-[10.5px] font-bold text-swiss-red">
-                      0{idx + 1}
-                    </span>
-                    <p className="flex-1 font-jp text-[13px] font-semibold leading-snug text-swiss-ink">
-                      {point}
-                    </p>
-                  </div>
-                ))}
+          <LiquidCard
+            className={`!rounded-[24px] transition-all duration-300 ${
+              mojiNewDone ? "!border-swiss-cobalt/35 !bg-swiss-cobaltSoft/85" : ""
+            }`}
+          >
+            <button
+              type="button"
+              onClick={(e) => handleMojitestToggle("new", e)}
+              className="swiss-press group flex w-full flex-col justify-between p-4 text-left"
+            >
+              <div className="flex items-center justify-between">
+                <SwissCheckbox checked={mojiNewDone} tone="cobalt" />
+                <span className="rounded-full bg-swiss-cobaltSoft px-2 py-0.5 font-mono text-[10.5px] font-bold text-swiss-cobalt">
+                  +{MOJITEST_NEW_POINTS}P
+                </span>
               </div>
-            )}
+              <div className="mt-5">
+                <p className="text-[15px] font-bold tracking-[-0.02em] text-swiss-ink">
+                  MOJi 新学
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] font-medium text-swiss-ink3">
+                  {mojiCount === 2
+                    ? `双修 +${MOJITEST_COMBO_BONUS}P ✓`
+                    : mojiNewDone
+                    ? "DONE ✓"
+                    : `双修 +${MOJITEST_COMBO_BONUS}P`}
+                </p>
+              </div>
+            </button>
+          </LiquidCard>
+        </div>
 
-            {/* Optional quick vocab peek for this grammar lesson */}
-            {grammarLesson && grammarLesson.vocab.length > 0 && (
-              <div className="mt-2.5">
-                <button
-                  onClick={() => setShowGrammarVocab((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-swiss-ink3 hover:text-swiss-ink"
-                >
-                  {showGrammarVocab ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                  {showGrammarVocab
-                    ? "收起本课参考词表"
-                    : `顺便看一眼第 ${grammarLesson.id} 课词表（${grammarLesson.vocab.length} 词）`}
-                </button>
-                {showGrammarVocab && (
+        {/* Part B: Single-Lesson Ebbinghaus Grammar Glass Card */}
+        <LiquidCard className="mt-3">
+          <div className="flex items-start justify-between gap-3 border-b border-swiss-line p-5 pb-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <SwissTag tone={grammarFocus.browsedToday ? "emerald" : "red"}>
+                  SRS · {grammarFocus.stageLabel}
+                </SwissTag>
+                {grammarFocus.overdueDays > 0 && !grammarFocus.browsedToday && (
+                  <SwissTag tone="amber">优先</SwissTag>
+                )}
+                {grammarFocus.queuedCount > 0 && (
+                  <span className="font-mono text-[10px] text-swiss-ink3">
+                    +{grammarFocus.queuedCount} 顺排
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-2 text-[16px] font-bold tracking-[-0.02em] text-swiss-ink">
+                {formatLessonShort(grammarFocus.lessonId)}
+                {grammarLesson?.title ? ` · ${grammarLesson.title}` : ""}
+              </h3>
+            </div>
+            <span className="shrink-0 rounded-full border border-white/95 bg-white/85 px-2.5 py-1 font-mono text-[11px] font-bold text-swiss-ink shadow-sm">
+              +{DAILY_GRAMMAR_BROWSE_POINTS}P
+            </span>
+          </div>
+
+          {/* Airy Numbered Japanese Grammar Strips */}
+          {grammarLesson && grammarLesson.grammar.length > 0 && (
+            <div className="divide-y divide-swiss-line">
+              {grammarLesson.grammar.map((point, idx) => (
+                <div key={idx} className="flex items-baseline gap-3.5 px-5 py-3.5">
+                  <span className="font-mono text-[10.5px] font-bold text-swiss-red">
+                    0{idx + 1}
+                  </span>
+                  <p className="flex-1 font-jp text-[14px] font-medium leading-relaxed text-swiss-ink">
+                    {point}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Smooth Collapsible Reference Vocab */}
+          {grammarLesson && grammarLesson.vocab.length > 0 && (
+            <div className="border-t border-swiss-line bg-white/30">
+              <button
+                type="button"
+                onClick={() => setShowGrammarVocab((v) => !v)}
+                className="swiss-row-interactive flex w-full items-center justify-between px-5 py-2.5 text-[11.5px] font-semibold text-swiss-ink2"
+              >
+                <span>参考词表（L{grammarLesson.id} · {grammarLesson.vocab.length} 词）</span>
+                <ChevronDown
+                  size={14}
+                  className={`text-swiss-ink3 transition-transform duration-300 ${
+                    showGrammarVocab ? "rotate-180 text-swiss-ink" : ""
+                  }`}
+                />
+              </button>
+              <SmoothCollapse open={showGrammarVocab}>
+                <div className="px-4 pb-3.5">
                   <VocabDrawer
                     vocab={grammarLesson.vocab}
                     defaultBatchOnly={false}
                     maxHeightClass="max-h-[220px]"
                   />
-                )}
+                </div>
+              </SmoothCollapse>
+            </div>
+          )}
+
+          {/* Action Footer */}
+          <div className="border-t border-swiss-line bg-white/45 p-4">
+            {grammarFocus.browsedToday ? (
+              <div className="flex items-center justify-between rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2.5 text-[12px] font-semibold text-swiss-emerald">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 size={14} /> 今日语法已掌握
+                </span>
+                <span className="font-mono text-[11px]">
+                  +{DAILY_GRAMMAR_BROWSE_POINTS} PTS
+                </span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => handleGrammarBrowse("easy", e)}
+                  className="swiss-btn-ink flex items-center justify-center gap-1.5 py-2.5 text-[12.5px] font-semibold"
+                >
+                  <CheckCircle2 size={14} className="text-emerald-400" />
+                  已掌握 · +{DAILY_GRAMMAR_BROWSE_POINTS}P
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleGrammarBrowse("hard", e)}
+                  className="swiss-btn-ghost px-4 py-2.5 text-[12px] font-semibold text-swiss-amber"
+                >
+                  明日再推
+                </button>
               </div>
             )}
-
-            {/* Browse Complete Action Row */}
-            <div className="mt-3.5 border-t border-swiss-line pt-3">
-              {grammarFocus.browsedToday ? (
-                <div className="flex items-center justify-between rounded-xl border border-swiss-emerald/25 bg-swiss-emeraldSoft px-3 py-2 text-[12px] font-semibold text-swiss-emerald">
-                  <span className="flex items-center gap-1.5">
-                    <CheckCircle2 size={15} /> 今日语法重点已浏览完成
-                  </span>
-                  <span className="font-mono text-[11px]">+{DAILY_GRAMMAR_BROWSE_POINTS} PTS 已入账</span>
-                </div>
-              ) : (
-                <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <button
-                    onClick={() => handleGrammarBrowse("easy")}
-                    className="swiss-btn-ink flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-bold"
-                  >
-                    <CheckCircle2 size={14} className="text-emerald-400" />
-                    浏览完成 · 已记住 (+{DAILY_GRAMMAR_BROWSE_POINTS} PTS)
-                  </button>
-                  <button
-                    onClick={() => handleGrammarBrowse("hard")}
-                    className="swiss-btn-ghost rounded-xl px-3 py-2.5 text-[11.5px] font-semibold text-swiss-amber"
-                  >
-                    有点模糊 · 明日再推
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
-        </div>
+        </LiquidCard>
       </section>
 
-      {/* ===== 03 // FIVE-DIMENSION TASK CHECKLIST ===== */}
-      {!isRestDay && (
-        <section className="anim-enter-d3 px-4">
-          <SectionHeader
-            index="03"
-            title="五维任务清单"
-            sub={`全部勾选完成主线打卡额外奖 +5 PTS · 已完成 ${doneTaskCount}/${tasks.length}`}
-            right={
-              !todayDone && (
-                <button
-                  onClick={() => {
-                    tasks.forEach((t) => state.setTaskDone(today, t.id, !allTasksDone));
-                  }}
-                  className="text-[11px] font-semibold text-swiss-ink2 hover:text-swiss-red"
-                >
-                  {allTasksDone ? "取消全选" : "一键全选"}
-                </button>
-              )
-            }
-          />
+      {/* ===== 03 // QUICK MISTAKE CAPTURE ===== */}
+      <section className="anim-enter-d4 px-4">
+        <SectionHeader index="03" title="速记错题" />
 
-          <div className="glass-panel divide-y divide-swiss-line overflow-hidden rounded-[22px]">
-            {tasks.map((task, idx) => {
-              const checked = todayDone || checkedIds.includes(task.id);
-              const Icon = DIM_ICONS[task.dim];
-              return (
-                <button
-                  key={task.id}
-                  onClick={() => state.toggleTask(task.id)}
-                  disabled={todayDone}
-                  className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition ${
-                    checked ? "bg-white/55" : "hover:bg-white/80"
-                  }`}
-                >
-                  <div
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-all ${
-                      checked
-                        ? "border-swiss-red bg-swiss-red text-white shadow-sm"
-                        : "border-swiss-ink/25 bg-white"
-                    }`}
-                  >
-                    {checked && <Check size={13} strokeWidth={3} />}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] font-semibold text-swiss-ink3">
-                        0{idx + 1}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-swiss-ink/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-swiss-ink2">
-                        <Icon size={10} />
-                        {task.dimLabel}
-                      </span>
-                      <span
-                        className={`text-[13px] font-bold transition ${
-                          checked ? "text-swiss-ink3 line-through" : "text-swiss-ink"
-                        }`}
-                      >
-                        {task.title}
-                      </span>
-                    </div>
-                    <p
-                      className={`mt-1 text-[11.5px] leading-relaxed ${
-                        checked ? "text-swiss-ink3/70" : "text-swiss-ink2"
-                      }`}
-                    >
-                      {task.detail}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* ===== 04 // QUICK MISTAKE CAPTURE ===== */}
-      <section className="px-4">
-        <SectionHeader index="04" title="快速记录错题" sub="学到卡壳的助词、变形或读音随手记下" />
-        <div className="glass-panel rounded-[22px] p-3.5">
-          <div className="flex flex-wrap gap-1.5">
-            {MISTAKE_TYPES.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setMType(t.key)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                  mType === t.key
-                    ? "bg-swiss-ink text-white"
-                    : "border border-swiss-line bg-white/70 text-swiss-ink2 hover:bg-white"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2.5 space-y-2">
+        <LiquidCard className="p-4">
+          <div className="space-y-3">
+            <SwissSegmented
+              value={mType}
+              onChange={setMType}
+              options={MISTAKE_TYPES}
+            />
             <input
               value={mFront}
               onChange={(e) => setMFront(e.target.value)}
               placeholder="原句 / 易错点（如：部屋で猫がいます → 部屋に）"
-              className="swiss-input w-full rounded-xl px-3 py-2 text-[12px]"
+              className="swiss-input w-full px-3.5 py-2.5 text-[12.5px]"
             />
             <div className="flex gap-2">
               <input
                 value={mNote}
                 onChange={(e) => setMNote(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleAddMistake()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && mFront.trim()) {
+                    state.addMistake({
+                      type: mType,
+                      front: mFront.trim(),
+                      note: mNote.trim(),
+                      lessonId: todayPlan.lessonId,
+                    });
+                    setMFront("");
+                    setMNote("");
+                    state.toast("已收录至错题本", "ok");
+                  }
+                }}
                 placeholder="错因备注（可选）"
-                className="swiss-input flex-1 rounded-xl px-3 py-2 text-[12px]"
+                className="swiss-input flex-1 px-3.5 py-2.5 text-[12.5px]"
               />
               <button
+                type="button"
                 onClick={handleAddMistake}
                 disabled={!mFront.trim()}
-                className="swiss-btn-ink inline-flex shrink-0 items-center gap-1 rounded-xl px-3.5 py-2 text-[12px] font-semibold disabled:opacity-40"
+                className="swiss-btn-ink inline-flex shrink-0 items-center gap-1 px-4 py-2.5 text-[12px] font-semibold disabled:opacity-35"
               >
                 <Plus size={14} /> 存入
               </button>
             </div>
           </div>
-        </div>
+        </LiquidCard>
       </section>
 
-      {/* ===== FLOATING GLASS CHECK-IN ACTION BAR ===== */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[78px] z-30 mx-auto w-full max-w-[560px] px-4 safe-b">
-        <div className="glass-panel pointer-events-auto flex items-center gap-2 rounded-[20px] p-2 shadow-glass-lg">
+      {/* ===== FLOATING LIQUID GLASS CHECK-IN CAPSULE ===== */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[#F2F4F8]/80 via-[#F2F4F8]/45 to-transparent pt-6">
+        <div className="mx-auto w-full max-w-[560px] px-3 pb-[calc(78px+env(safe-area-inset-bottom))]">
+          <div className="liquid-dock pointer-events-auto flex items-center gap-2 rounded-[24px] p-1.5">
           <button
+            type="button"
             onClick={onOpenWeeklyRest}
-            className="swiss-btn-ghost flex shrink-0 items-center gap-1.5 rounded-[14px] px-3 py-2.5 text-[11.5px] font-bold text-swiss-ink"
+            className="swiss-btn-ghost flex shrink-0 items-center gap-1.5 !rounded-[18px] px-3.5 py-2.5 text-[11.5px] font-bold"
           >
-            <Calendar size={14} className="text-swiss-cobalt" />
+            <Calendar size={13} className="text-swiss-cobalt" />
             <span>休息日</span>
           </button>
 
           {todayDone ? (
             <button
+              type="button"
               onClick={onOpenPoints}
-              className="flex flex-1 items-center justify-center gap-2 rounded-[14px] bg-swiss-emerald py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:opacity-95"
+              className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-emerald-500 to-swiss-emerald py-2.5 text-[13px] font-bold text-white shadow-sm"
             >
-              <CheckCircle2 size={16} />
-              今日已打卡 · 积分中心 ({state.points} PTS)
+              <CheckCircle2 size={15} />
+              今日已打卡 · {state.points} PTS
             </button>
           ) : isRestDay ? (
             <button
+              type="button"
               onClick={onOpenPoints}
-              className="flex flex-1 items-center justify-center gap-2 rounded-[14px] bg-swiss-cobalt py-2.5 text-[13px] font-bold text-white shadow-sm"
+              className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-blue-500 to-swiss-cobalt py-2.5 text-[13px] font-bold text-white shadow-sm"
             >
-              <ShieldCheck size={16} />
-              今日休息中 · 连续打卡受保护
+              <ShieldCheck size={15} />
+              今日休息中 · 护盾保护
             </button>
           ) : (
             <button
+              type="button"
               onClick={handleCheckIn}
-              className="swiss-btn-primary flex flex-1 items-center justify-center gap-2 rounded-[14px] py-2.5 text-[13px] font-bold"
+              className="swiss-btn-primary flex flex-1 items-center justify-center gap-2 py-2.5 text-[13px] font-bold"
             >
-              <Sparkles size={15} />
-              <span>
+              <Sparkles size={14} />
+              <span className="tnum">
                 {allTasksDone
                   ? `完成今日主线打卡 (+${rewardPreview.total} PTS)`
-                  : `直接打卡 (${doneTaskCount}/${tasks.length} · +${rewardPreview.total} PTS)`}
+                  : `主线打卡 (${doneTaskCount}/${tasks.length} · +${rewardPreview.total} PTS)`}
               </span>
             </button>
           )}
+          </div>
         </div>
       </div>
 
@@ -1031,37 +1043,40 @@ export function TodayPage({
         onClose={() => setShowAdjustModal(false)}
         index={`LESSON ${todayPlan.lessonId}`}
         title={`调整本课 · ${formatLessonShort(todayPlan.lessonId)}`}
-        subtitle="仅影响当前这一课，其余课程与每 4 课单元复盘日保持不变"
+        subtitle="仅影响当前一课，单元复盘节奏保持不变"
       >
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div>
-            <p className="text-[12px] font-bold text-swiss-ink">本课分配天数</p>
+            <p className="font-mono text-[10.5px] font-bold tracking-[0.12em] text-swiss-ink3">
+              本课天数
+            </p>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {([1, 2, 3] as const).map((d) => (
                 <button
                   key={d}
+                  type="button"
                   onClick={() => {
                     state.setLessonDays(todayPlan.lessonId, d);
                     state.toast(`第 ${todayPlan.lessonId} 课已设为 ${d} 天`, "ok");
                   }}
-                  className={`rounded-xl border py-3 text-center transition ${
+                  className={`swiss-press rounded-[18px] border py-3 text-center transition-all ${
                     curLessonDays === d
-                      ? "border-swiss-red bg-swiss-redSoft font-bold text-swiss-red"
-                      : "border-swiss-line bg-white/80 text-swiss-ink2"
+                      ? "border-swiss-red bg-swiss-red text-white shadow-glass-red"
+                      : "border-white/90 bg-white/80 text-swiss-ink2 hover:bg-white"
                   }`}
                 >
-                  <span className="block font-mono text-[16px] font-bold">{d} 天</span>
-                  <span className="text-[10px] opacity-75">
-                    {d === 1 ? "Day A+B 合并" : d === 2 ? "Day A → B" : "Day A → B → C"}
+                  <span className="block font-mono text-[18px] font-bold tnum">{d} 天</span>
+                  <span className="mt-0.5 block font-mono text-[10px] opacity-75">
+                    {d === 1 ? "Day A+B" : d === 2 ? "Day A → B" : "A → B → C"}
                   </span>
                 </button>
               ))}
             </div>
           </div>
 
-          <div>
-            <p className="text-[12px] font-bold text-swiss-ink">
-              本课词量校准（当前默认 {lesson?.wordCount ?? 0} 词）
+          <div className="border-t border-swiss-line pt-4">
+            <p className="font-mono text-[10.5px] font-bold tracking-[0.12em] text-swiss-ink3">
+              词量校准（默认 {lesson?.wordCount ?? 0}）
             </p>
             <div className="mt-2 flex items-center gap-2">
               <input
@@ -1070,15 +1085,16 @@ export function TodayPage({
                 max={200}
                 value={editWordCount}
                 onChange={(e) => setEditWordCount(Number(e.target.value) || 1)}
-                className="swiss-input w-28 rounded-xl px-3 py-2 font-mono text-[14px] font-bold"
+                className="swiss-input w-28 px-3.5 py-2.5 font-mono text-[15px] font-bold tnum"
               />
               <button
+                type="button"
                 onClick={() => {
                   state.setWordCount(todayPlan.lessonId, editWordCount);
                   state.toast(`第 ${todayPlan.lessonId} 课词量已更新为 ${editWordCount} 词`, "ok");
                   setShowAdjustModal(false);
                 }}
-                className="swiss-btn-ink flex-1 rounded-xl py-2 text-[12.5px] font-semibold"
+                className="swiss-btn-ink flex-1 py-2.5 text-[12.5px] font-semibold"
               >
                 保存词量
               </button>
@@ -1091,21 +1107,35 @@ export function TodayPage({
       <GlassModal
         open={showAlgoModal}
         onClose={() => setShowAlgoModal(false)}
-        index="RULES // 交叉词库 + 单课语法"
-        title="MOJiTest 交叉学习与记忆曲线说明"
+        index="RULES // 02"
+        title="词库双轨与记忆曲线规则"
       >
-        <div className="space-y-2.5 text-[12px] leading-relaxed text-swiss-ink2">
-          <p>
-            <b>1. MOJiTest 每日词库双轨打卡（最高 +15 PTS/天）</b>：与《新标日》主线并行，每天在 MOJiTest 完成单词复习（+6 PTS）与新学（+6 PTS）后点亮对应卡片，两项都完成再奖 +3 PTS。
-          </p>
-          <p>
-            <b>2. 艾宾浩斯每日单课语法直呈（+4 PTS/天）</b>：系统按{" "}
-            <b className="font-mono text-swiss-ink">D1 → D2 → D4 → D7 → D15</b>{" "}
-            记忆曲线每天只精选 <b>1 课</b>的核心语法直接呈现，避免多课堆叠造成负担；浏览完成点击即可领 +4 PTS 并推进周期。
-          </p>
-          <p className="rounded-xl border border-swiss-cobalt/20 bg-swiss-cobaltSoft p-2.5 text-[11.5px] text-swiss-ink">
-            <b>3. 每 4 课单元复盘机制</b>：学完第 4、8、12、16…80 课最后一天打卡后，次日自动触发单元复盘日（通关奖 +15 PTS）。
-          </p>
+        <div className="divide-y divide-swiss-line overflow-hidden rounded-[22px] border border-white/90 bg-white/80 text-[12.5px] leading-relaxed text-swiss-ink2">
+          <div className="p-4">
+            <p className="font-mono text-[10.5px] font-bold text-swiss-cobalt">
+              01 · MOJITEST 每日双轨（最高 +15 PTS）
+            </p>
+            <p className="mt-1">
+              复习 +6 PTS、新学 +6 PTS，两项均完成额外触发双修奖励 +3 PTS。
+            </p>
+          </div>
+          <div className="p-4">
+            <p className="font-mono text-[10.5px] font-bold text-swiss-red">
+              02 · 艾宾浩斯每日单课语法（+4 PTS）
+            </p>
+            <p className="mt-1">
+              按 <b className="font-mono text-swiss-ink">D1 → D2 → D4 → D7 → D15</b>{" "}
+              曲线每日仅直呈 1 课语法，避免积压；点击「已掌握」推进周期，「明日再推」自动强化。
+            </p>
+          </div>
+          <div className="p-4">
+            <p className="font-mono text-[10.5px] font-bold text-swiss-ink">
+              03 · 每 4 课单元复盘日（+15 PTS）
+            </p>
+            <p className="mt-1">
+              学完第 4、8、12、16…80 课打卡后，次日自动触发单元综合复盘，遇休息日顺延不丢失。
+            </p>
+          </div>
         </div>
       </GlassModal>
     </div>

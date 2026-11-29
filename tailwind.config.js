@@ -6,6 +6,7 @@ export default {
       fontFamily: {
         sans: [
           '"Inter"',
+          '"SF Pro Display"',
           '"Helvetica Neue"',
           '"PingFang SC"',
           '"Noto Sans SC"',
@@ -17,28 +18,33 @@ export default {
       },
       colors: {
         swiss: {
-          bg: "#EFEFEF",
-          ink: "#0B0C0E",
-          ink2: "#3F4652",
-          ink3: "#757D8C",
-          red: "#E10600",
-          redSoft: "#FDECEC",
-          cobalt: "#1D4ED8",
-          cobaltSoft: "#EAF1FE",
-          emerald: "#047857",
-          emeraldSoft: "#E6F6F0",
-          amber: "#B45309",
-          amberSoft: "#FDF3E3",
-          line: "rgba(11, 12, 14, 0.09)",
+          bg: "#F2F4F8",
+          paper: "#FFFFFF",
+          subtle: "#E9EDF5",
+          ink: "#111318",
+          ink2: "#4B5262",
+          ink3: "#828A9B",
+          red: "#E11D48",
+          redSoft: "#FDECEF",
+          cobalt: "#2563EB",
+          cobaltSoft: "#EBF2FF",
+          emerald: "#059669",
+          emeraldSoft: "#E6F7F1",
+          amber: "#D97706",
+          amberSoft: "#FEF4E6",
+          line: "rgba(17, 19, 24, 0.08)",
+          lineStrong: "rgba(17, 19, 24, 0.16)",
         },
       },
       boxShadow: {
         glass:
-          "0 12px 36px -16px rgba(11, 12, 14, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
-        "glass-lg":
-          "0 24px 60px -22px rgba(11, 12, 14, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.90)",
-        "glass-dark":
-          "0 20px 44px -16px rgba(11, 12, 14, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
+          "0 14px 38px -18px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1.5px 0 rgba(255, 255, 255, 0.96)",
+        "glass-float":
+          "0 20px 48px -16px rgba(15, 23, 42, 0.22), 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)",
+        "glass-ink":
+          "0 14px 32px -12px rgba(17, 19, 24, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
+        "glass-red":
+          "0 14px 32px -10px rgba(225, 29, 72, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.34)",
       },
     },
   },

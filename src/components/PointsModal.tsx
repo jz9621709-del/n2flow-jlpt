@@ -1,11 +1,10 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import {
   AlertTriangle,
   Award,
   CalendarClock,
   Flame,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 import { useN2Store } from "../store/useN2Store";
@@ -24,7 +23,8 @@ import {
 } from "../engine/points";
 import { addDays, formatShortDate, todayStr, weekdayCn } from "../engine/dates";
 import { getTodayPlan } from "../engine/scheduler";
-import { GlassModal, SwissTag } from "./SwissUI";
+import { AnimatedNumber, GlassModal, SwissTag } from "./SwissUI";
+import { burstFromEvent } from "./SparkBurst";
 
 export function PointsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const state = useN2Store();
@@ -41,12 +41,15 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
   const currentTier = getTierForStreak(Math.max(1, streak.current));
   const nextTier = getNextTier(streak.current);
 
-  const handleRedeem = (id: "postpone_1d" | "extra_rest_day" | "recover_yesterday") => {
+  const handleRedeem = (
+    id: "postpone_1d" | "extra_rest_day" | "recover_yesterday",
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
     const res = state.redeemReward(id, id === "extra_rest_day" ? restTargetDate : today);
+    if (res.ok) burstFromEvent(e, { tone: "cobalt", count: 16, spread: 72 });
     state.toast(res.message, res.ok ? "ok" : "warn");
   };
 
-  // Offer next 7 days + Day +10 + Day +14 so user can immediately see surge cooling down!
   const quickDateOffsets = [0, 1, 2, 3, 4, 5, 6, 10, 14];
   const quickDates = quickDateOffsets.map((offset) => ({
     offset,
@@ -58,92 +61,83 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
     <GlassModal
       open={open}
       onClose={onClose}
-      index="PTS // 积分与动态防连休溢价"
-      title="积分中心 · 高阶兑换商店"
-      subtitle="主线连击 + MOJiTest 每日复习新学 + 单课语法浏览累积积分 · 连续或短间隔兑换自动触发溢价激增"
+      index="PTS // POINTS STORE"
+      title="积分中心 · 动态兑换商店"
+      subtitle="短间隔兑换触发动态溢价 · 满 14 天冷却回 1.0x"
     >
-      {/* Balance Hero Card */}
-      <div className="glass-panel-dark relative overflow-hidden rounded-2xl p-4 text-white">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-swiss-red/30 blur-2xl" />
-        <div className="relative flex items-end justify-between">
+      {/* Apple Card style Dark Obsidian Hero */}
+      <div className="liquid-card-ink p-5">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-gradient-to-br from-rose-500/35 via-violet-500/25 to-transparent blur-2xl" />
+        <div className="relative flex items-end justify-between gap-3">
           <div>
-            <p className="swiss-index text-white/60">AVAILABLE BALANCE</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-mono text-[42px] font-bold leading-none tracking-[-0.04em] tnum">
-                {state.points}
-              </span>
-              <span className="font-mono text-[13px] font-semibold text-swiss-red">PTS</span>
+            <p className="swiss-index text-white/55">AVAILABLE BALANCE</p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <AnimatedNumber
+                value={state.points}
+                className="font-mono text-[46px] font-extrabold leading-none tracking-[-0.05em] text-white"
+              />
+              <span className="font-mono text-[13px] font-bold text-rose-400">PTS</span>
             </div>
           </div>
           <div className="text-right">
-            <div className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">
-              <Flame size={13} className="text-swiss-red" />
-              连击 {streak.current} 天
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 font-mono text-[11px] font-bold">
+              <Flame size={12} className="text-rose-400" />
+              {streak.current} DAYS
             </div>
-            <p className="mt-1.5 text-[10.5px] text-white/65">
-              {streak.todayDone
-                ? "今日主线积分已入账"
-                : `今日全满主线可得 +${preview.total} PTS`}
+            <p className="mt-1.5 font-mono text-[10.5px] text-white/55">
+              {streak.todayDone ? "今日主线已入账" : `今日满打 +${preview.total}P`}
             </p>
           </div>
         </div>
 
-        <div className="relative mt-3.5 grid grid-cols-3 gap-2 border-t border-white/10 pt-3 text-[10.5px]">
-          <div>
-            <span className="text-white/55">主线打卡</span>
-            <p className="mt-0.5 font-mono font-semibold text-white">
-              +{currentTier.total} (+5全满)
-            </p>
+        <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/12 border-t border-white/12 pt-3 font-mono text-[10.5px]">
+          <div className="pr-2">
+            <span className="text-white/50">主线</span>
+            <p className="mt-0.5 font-bold text-white">+{currentTier.total} (+5)</p>
           </div>
-          <div>
-            <span className="text-white/55">MOJiTest 词库</span>
-            <p className="mt-0.5 font-mono font-semibold text-emerald-400">
-              最高 +{mojiMax} PTS
-            </p>
+          <div className="px-2">
+            <span className="text-white/50">MOJI</span>
+            <p className="mt-0.5 font-bold text-emerald-400">+{mojiMax}P</p>
           </div>
-          <div>
-            <span className="text-white/55">每日一课语法</span>
-            <p className="mt-0.5 font-mono font-semibold text-sky-400">
-              +{DAILY_GRAMMAR_BROWSE_POINTS} PTS
-            </p>
+          <div className="pl-2">
+            <span className="text-white/50">语法</span>
+            <p className="mt-0.5 font-bold text-sky-300">+{DAILY_GRAMMAR_BROWSE_POINTS}P</p>
           </div>
         </div>
       </div>
 
       {/* Streak Multiplier Ladder */}
-      <div className="mt-4">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[12px] font-bold text-swiss-ink">
-            <TrendingUp size={14} className="text-swiss-red" />
-            主线连续打卡递增阶梯
-          </div>
+      <div className="mt-5">
+        <div className="mb-2 flex items-center justify-between px-0.5">
+          <span className="flex items-center gap-1.5 text-[12px] font-bold text-swiss-ink">
+            <TrendingUp size={13} className="text-swiss-red" />
+            连击递增阶梯
+          </span>
           {nextTier && (
-            <span className="text-[10.5px] font-medium text-swiss-ink3">
-              再坚持 <b className="text-swiss-red">{nextTier.daysNeeded}</b> 天升至 +{nextTier.tier.total} PTS/天
+            <span className="font-mono text-[10.5px] text-swiss-ink3">
+              再 {nextTier.daysNeeded} 天 → +{nextTier.tier.total}P
             </span>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 gap-2">
           {STREAK_TIERS.map((tier) => {
             const isCurrent = tier.minDays === currentTier.minDays;
             const unlocked = streak.current >= tier.minDays;
             return (
               <div
                 key={tier.minDays}
-                className={`rounded-xl border px-2.5 py-2 transition ${
+                className={`rounded-[18px] border px-3 py-2.5 transition ${
                   isCurrent
-                    ? "border-swiss-red bg-swiss-redSoft"
+                    ? "border-swiss-red/30 bg-swiss-redSoft"
                     : unlocked
-                    ? "border-swiss-emerald/25 bg-swiss-emeraldSoft"
-                    : "border-swiss-line bg-white/60"
+                    ? "border-swiss-emerald/25 bg-swiss-emeraldSoft/80"
+                    : "border-white/90 bg-white/75"
                 }`}
               >
                 <p className="text-[10px] font-medium text-swiss-ink3">{tier.label}</p>
-                <p className="mt-0.5 font-mono text-[13px] font-bold text-swiss-ink tnum">
-                  +{tier.total} <span className="text-[9.5px] font-normal text-swiss-ink3">PTS</span>
-                </p>
-                <p className="text-[9.5px] text-swiss-ink3">
-                  基础10 + 连击{tier.bonus}
+                <p className="mt-1 font-mono text-[14px] font-bold text-swiss-ink tnum">
+                  +{tier.total}
+                  <span className="ml-0.5 text-[9.5px] font-normal text-swiss-ink3">P</span>
                 </p>
               </div>
             );
@@ -151,34 +145,24 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
         </div>
       </div>
 
-      {/* Surge Pricing & Auto-Penalty Rules */}
-      <div className="mt-5 space-y-2">
-        <div className="rounded-2xl border border-swiss-red/25 bg-swiss-redSoft p-3">
-          <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-swiss-red">
-            <AlertTriangle size={13} />
-            未上线打卡自动扣分 & AI 私教同步扣费
-          </div>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-swiss-ink2">
-            当日未打卡且未设休息/护盾，次日上线自动扣 <b>-20 PTS</b>（连续漏卡 <b>-30 PTS/天</b>，最低扣至 0）；向 AI 私教申请普通顺延/休息会自动扣除下方商店实时积分；遇<b>急事或不可抗力</b>说明原因，AI 可免扣分直接整段调整日期。
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-swiss-amber/25 bg-swiss-amberSoft p-3">
-          <div className="flex items-center gap-1.5 text-[11.5px] font-bold text-swiss-amber">
-            <AlertTriangle size={13} />
-            防连休动态溢价机制（间隔越近，花费暴涨）
-          </div>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-swiss-ink2">
-            间隔 ≥14 天恢复原价 <b>1.0x</b>；间隔 7–13 天 <b>+15%</b>、4–6 天 <b>+35%</b>、2–3 天 <b>+60%</b>、紧贴免费休息日 <b>+50%</b>、紧贴上次兑换连休 <b>+100%</b>；14 天内每次高频再叠加 <b>+25%</b>，连续 3 天+ 额外指数暴涨（封顶 5.0x）。
-          </p>
-        </div>
+      {/* Concise Penalty & Surge Rules */}
+      <div className="mt-4 rounded-[20px] border border-swiss-red/20 bg-swiss-redSoft/80 p-3.5 text-[11px] leading-relaxed text-swiss-ink2">
+        <p className="flex items-center gap-1.5 font-bold text-swiss-red">
+          <AlertTriangle size={12} />
+          未打卡扣分与动态溢价
+        </p>
+        <p className="mt-1">
+          漏打卡首日 <b className="font-mono text-swiss-red">-20P</b>（连漏{" "}
+          <b className="font-mono text-swiss-red">-30P/天</b>）。兑换间隔越近溢价越高（紧贴免费休{" "}
+          <b>+50%</b>、紧贴兑换连休 <b>+100%</b>，封顶 <b>5.0x</b>，满 14 天回 <b>1.0x</b>）；遇不可抗力可在私教免费调期。
+        </p>
       </div>
 
       {/* Redeem Store */}
-      <div className="mt-3.5">
-        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-bold text-swiss-ink">
+      <div className="mt-5">
+        <div className="mb-2 flex items-center gap-1.5 px-0.5 text-[12px] font-bold text-swiss-ink">
           <ShieldCheck size={14} className="text-swiss-cobalt" />
-          积分兑换（全部受护盾保护，不打断打卡）
+          护盾兑换商店
         </div>
 
         <div className="space-y-2.5">
@@ -194,12 +178,12 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
             return (
               <div
                 key={item.id}
-                className={`rounded-2xl border p-3 shadow-sm transition ${
+                className={`rounded-[22px] border p-4 shadow-sm transition ${
                   quote.surgeLevel === "extreme"
-                    ? "border-swiss-red/40 bg-swiss-redSoft/40"
+                    ? "border-swiss-red/35 bg-swiss-redSoft/55"
                     : quote.surgeLevel === "hot"
-                    ? "border-swiss-amber/35 bg-white/85"
-                    : "border-swiss-line bg-white/75"
+                    ? "border-swiss-amber/30 bg-white/90"
+                    : "border-white/90 bg-white/80"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -216,13 +200,13 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                       >
                         {item.badge}
                       </SwissTag>
-                      <h4 className="text-[13px] font-bold text-swiss-ink">{item.title}</h4>
+                      <h4 className="text-[13.5px] font-bold text-swiss-ink">{item.title}</h4>
                       {isSurged ? (
                         <SwissTag tone={quote.surgeLevel === "extreme" ? "red" : "amber"}>
-                          溢价 {quote.multiplier}x
+                          {quote.multiplier}x
                         </SwissTag>
                       ) : (
-                        <SwissTag tone="emerald">原价 1.0x</SwissTag>
+                        <SwissTag tone="emerald">1.0x</SwissTag>
                       )}
                     </div>
                     <p className="mt-1 text-[11px] leading-relaxed text-swiss-ink3">
@@ -230,46 +214,45 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                     </p>
                   </div>
                   <button
+                    type="button"
                     disabled={!canAfford || disabledRecover}
-                    onClick={() => handleRedeem(item.id)}
-                    className={`shrink-0 rounded-xl px-3 py-2 text-right font-mono transition ${
+                    onClick={(e) => handleRedeem(item.id, e)}
+                    className={`shrink-0 rounded-[14px] px-3.5 py-2 text-right font-mono transition ${
                       canAfford && !disabledRecover
-                        ? "swiss-btn-ink hover:opacity-90"
-                        : "cursor-not-allowed border border-swiss-line bg-swiss-bg text-swiss-ink3"
+                        ? "swiss-btn-ink"
+                        : "cursor-not-allowed bg-swiss-subtle text-swiss-ink3"
                     }`}
                   >
                     {isSurged && (
-                      <span className="block text-[9.5px] line-through opacity-60">
+                      <span className="block text-[9.5px] line-through opacity-55">
                         {quote.baseCost}
                       </span>
                     )}
-                    <span className="text-[12px] font-bold">{quote.finalCost} PTS</span>
+                    <span className="text-[12px] font-bold">{quote.finalCost} P</span>
                   </button>
                 </div>
 
-                {/* Live Surge Breakdown */}
                 {isSurged && (
-                  <div className="mt-2 rounded-xl border border-swiss-red/20 bg-white/80 px-2.5 py-1.5 text-[10.5px] text-swiss-ink2">
-                    <span className="font-semibold text-swiss-red">激增原因：</span>
+                  <div className="mt-2.5 rounded-[14px] bg-swiss-redSoft px-3 py-1.5 text-[10.5px] text-swiss-ink2">
+                    <span className="font-bold text-swiss-red">溢价：</span>
                     {quote.reasons.join(" · ")}
                     {quote.cooldownDate && (
                       <span className="ml-1 text-swiss-ink3">
-                        （{formatShortDate(quote.cooldownDate)} 后冷却回原价）
+                        （{formatShortDate(quote.cooldownDate)} 冷却）
                       </span>
                     )}
                   </div>
                 )}
 
-                {/* Progress bar when accumulating toward dynamic threshold */}
                 {!canAfford && (
-                  <div className="mt-2">
+                  <div className="mt-2.5">
                     <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-swiss-ink3">
-                      <span>积攒进度 {pct}%</span>
-                      <span>还差 {deficit} PTS</span>
+                      <span>积攒 {pct}%</span>
+                      <span>差 {deficit} P</span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-swiss-ink/[0.08]">
+                    <div className="h-[5px] overflow-hidden rounded-full bg-swiss-ink/[0.07]">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-swiss-ink to-swiss-red transition-all duration-500"
+                        className="liquid-progress-fill h-full rounded-full transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -277,25 +260,25 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                 )}
 
                 {item.id === "extra_rest_day" && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-swiss-line pt-2">
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-swiss-line pt-2.5">
                     <CalendarClock size={12} className="shrink-0 text-swiss-ink3" />
-                    <span className="shrink-0 text-[10px] text-swiss-ink3">指定日期:</span>
                     {quickDates.map(({ date: d, offset }) => {
                       const dQuote = calcRedeemQuote(state, "extra_rest_day", d);
                       return (
                         <button
                           key={d}
+                          type="button"
                           onClick={() => setRestTargetDate(d)}
-                          className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
+                          className={`swiss-press shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-all ${
                             restTargetDate === d
-                              ? "bg-swiss-cobalt text-white"
-                              : "bg-swiss-bg text-swiss-ink2 hover:bg-white"
+                              ? "bg-swiss-cobalt text-white shadow-sm"
+                              : "bg-swiss-subtle text-swiss-ink2 hover:bg-white"
                           }`}
                         >
                           {d === today
                             ? "今天"
                             : offset >= 10
-                            ? `${formatShortDate(d)} (+${offset}天)`
+                            ? `${formatShortDate(d)}(+${offset}d)`
                             : `${formatShortDate(d)} ${weekdayCn(d).slice(1)}`}
                           {dQuote.multiplier > 1 && (
                             <span
@@ -313,8 +296,8 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                 )}
 
                 {disabledRecover && (
-                  <p className="mt-1.5 text-[10px] text-swiss-emerald">
-                    ✓ 当前连续打卡链完整，暂无需使用补签护盾
+                  <p className="mt-2 font-mono text-[10px] text-swiss-emerald">
+                    ✓ 连击链完整，无需补签
                   </p>
                 )}
               </div>
@@ -325,31 +308,29 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
 
       {/* Points Ledger */}
       <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[12px] font-bold text-swiss-ink">
-            <Award size={14} className="text-swiss-ink2" />
-            积分流水明细
-          </div>
+        <div className="mb-2 flex items-center justify-between px-0.5">
+          <span className="flex items-center gap-1.5 text-[12px] font-bold text-swiss-ink">
+            <Award size={13} className="text-swiss-ink2" />
+            流水明细
+          </span>
           <span className="font-mono text-[10px] text-swiss-ink3">
-            最近 {Math.min(20, state.pointsLedger.length)} 条
+            RECENT {Math.min(20, state.pointsLedger.length)}
           </span>
         </div>
-        <div className="max-h-[190px] divide-y divide-swiss-line overflow-y-auto rounded-2xl border border-swiss-line bg-white/70">
+        <div className="max-h-[190px] divide-y divide-swiss-line overflow-y-auto rounded-[22px] border border-white/90 bg-white/80">
           {state.pointsLedger.length === 0 ? (
-            <p className="p-4 text-center text-[11.5px] text-swiss-ink3">暂无积分流水</p>
+            <p className="p-4 text-center font-mono text-[11px] text-swiss-ink3">暂无流水</p>
           ) : (
             state.pointsLedger.slice(0, 20).map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between gap-2 px-3 py-2">
+              <div key={entry.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                 <div className="min-w-0">
-                  <p className="truncate text-[11.5px] font-medium text-swiss-ink">
-                    {entry.reason}
-                  </p>
+                  <p className="truncate text-[12px] font-medium text-swiss-ink">{entry.reason}</p>
                   <p className="font-mono text-[10px] text-swiss-ink3">
-                    {entry.date} · 结余 {entry.balanceAfter} PTS
+                    {entry.date} · 结余 {entry.balanceAfter} P
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 font-mono text-[12px] font-bold tnum ${
+                  className={`shrink-0 font-mono text-[12.5px] font-bold tnum ${
                     entry.delta >= 0 ? "text-swiss-emerald" : "text-swiss-red"
                   }`}
                 >
@@ -359,11 +340,6 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
             ))
           )}
         </div>
-      </div>
-
-      <div className="mt-3 flex items-center gap-1.5 text-[10.5px] text-swiss-ink3">
-        <Sparkles size={12} className="text-swiss-red" />
-        积分来源：主线打卡（+10~40）+ 五维全满（+5）+ MOJiTest 复习/新学（最高 +15）+ 每日语法浏览（+4）
       </div>
     </GlassModal>
   );

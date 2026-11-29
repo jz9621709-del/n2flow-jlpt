@@ -22,7 +22,7 @@ import {
   readBackupJsonFile,
 } from "../engine/export";
 import { TOTAL_LESSONS, formatLessonFull } from "../engine/curriculum";
-import { GlassModal, SwissTag } from "./SwissUI";
+import { GlassModal, SwissSegmented, SwissTag } from "./SwissUI";
 
 function formatSyncTime(ts: number | null): string {
   if (!ts) return "尚未同步";
@@ -38,16 +38,13 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
   const cloud = useCloudStore();
   const [tab, setTab] = useState<"cloud" | "calibrate" | "code" | "file">("cloud");
 
-  // Cloud config form
   const [roomInput, setRoomInput] = useState(cloud.config.roomKey);
   const [endpointInput, setEndpointInput] = useState(cloud.config.endpoint);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Calibration controls
   const [calLesson, setCalLesson] = useState(state.currentLesson);
   const [calPhase, setCalPhase] = useState<DayPhase>(state.dayPhase);
 
-  // Sync code controls
   const [pasteCode, setPasteCode] = useState("");
   const [copied, setCopied] = useState<"code" | "link" | "cloud" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -73,7 +70,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       await navigator.clipboard.writeText(url);
       setCopied("cloud");
-      state.toast("已复制云端配对链接！新设备点开自动接入同一云端空间", "ok");
+      state.toast("已复制云端配对链接", "ok");
       setTimeout(() => setCopied(null), 2000);
     } catch {
       state.toast("复制失败", "warn");
@@ -82,7 +79,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
 
   const handleCalibrate = () => {
     state.calibrateProgress(calLesson, calPhase, calPhase !== "Day A");
-    state.toast(`进度已校准至 第 ${calLesson} 课 · ${calPhase}，正在自动保存至云端`, "ok");
+    state.toast(`进度已校准至 第 ${calLesson} 课 · ${calPhase}`, "ok");
     onClose();
   };
 
@@ -91,10 +88,10 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       await navigator.clipboard.writeText(code);
       setCopied("code");
-      state.toast("同步码已复制！发到另一台设备粘贴即可秒同步", "ok");
+      state.toast("同步码已复制", "ok");
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      state.toast("复制失败，请手动选中复制", "warn");
+      state.toast("复制失败", "warn");
     }
   };
 
@@ -105,7 +102,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       await navigator.clipboard.writeText(url);
       setCopied("link");
-      state.toast("一键同步链接已复制！手机点开即可自动同步进度", "ok");
+      state.toast("一键同步链接已复制", "ok");
       setTimeout(() => setCopied(null), 2000);
     } catch {
       state.toast("复制链接失败", "warn");
@@ -118,7 +115,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
       const data = decodeSyncCode(pasteCode);
       state.importData(data);
       setPasteCode("");
-      state.toast("已通过同步码恢复全部学习进度，并自动同步至云端！", "ok");
+      state.toast("已通过同步码恢复全部学习进度", "ok");
       onClose();
     } catch (err) {
       state.toast(err instanceof Error ? err.message : "同步码无效", "warn");
@@ -131,7 +128,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
     try {
       const data = await readBackupJsonFile(file);
       state.importData(data);
-      state.toast("备份文件导入成功，并已自动保存至云端", "ok");
+      state.toast("备份文件导入成功", "ok");
       onClose();
     } catch (err) {
       state.toast(err instanceof Error ? err.message : "导入失败", "warn");
@@ -146,38 +143,28 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
     <GlassModal
       open={open}
       onClose={onClose}
-      index="CLOUD SYNC // 实时跨端同步"
-      title="云端自动同步 · 手机 / PC 进度统一"
-      subtitle="任何改动 0.6 秒内自动存云端，手机、电脑与全部线上链接实时共享同一份进度"
+      index="CLOUD SYNC"
+      title="跨端同步与进度校准"
+      subtitle="强一致云端存储 · 0.6s 自动同步 · 不上传私人 API Key"
     >
-      {/* Tabs */}
-      <div className="grid grid-cols-4 gap-1 rounded-xl border border-swiss-line bg-swiss-bg/80 p-1 text-[11px] font-semibold">
-        {[
-          { k: "cloud" as const, label: "云端同步" },
-          { k: "calibrate" as const, label: "快速校准" },
-          { k: "code" as const, label: "同步码" },
-          { k: "file" as const, label: "JSON备份" },
-        ].map((t) => (
-          <button
-            key={t.k}
-            onClick={() => setTab(t.k)}
-            className={`rounded-lg py-1.5 transition ${
-              tab === t.k ? "bg-swiss-ink text-white shadow-sm" : "text-swiss-ink3 hover:text-swiss-ink"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SwissSegmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { key: "cloud", label: "云端" },
+          { key: "calibrate", label: "校准" },
+          { key: "code", label: "同步码" },
+          { key: "file", label: "备份" },
+        ]}
+      />
 
       {tab === "cloud" && (
         <div className="mt-4 space-y-3.5">
-          {/* Live Cloud Status Card */}
-          <div className="rounded-2xl border border-swiss-line bg-white/80 p-3.5 shadow-sm">
+          <div className="rounded-[22px] border border-white/90 bg-white/80 p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                  className={`flex h-10 w-10 items-center justify-center rounded-[14px] ${
                     cloud.status === "synced"
                       ? "bg-swiss-emeraldSoft text-swiss-emerald"
                       : cloud.status === "error" || cloud.status === "offline"
@@ -189,7 +176,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-bold text-swiss-ink">云端自动同步</span>
+                    <span className="text-[13.5px] font-bold text-swiss-ink">实时云同步</span>
                     <SwissTag
                       tone={
                         cloud.status === "synced"
@@ -200,105 +187,115 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
                       }
                     >
                       {cloud.status === "synced"
-                        ? "已实时同步 ✓"
+                        ? "已同步"
                         : cloud.status === "pushing"
-                        ? "自动保存中…"
+                        ? "保存中"
                         : cloud.status === "pulling"
-                        ? "拉取最新中…"
+                        ? "拉取中"
                         : cloud.status === "offline"
-                        ? "离线暂存"
+                        ? "离线"
                         : cloud.status === "error"
-                        ? "等待连接"
+                        ? "重试"
                         : "就绪"}
                     </SwissTag>
                   </div>
                   <p className="mt-0.5 font-mono text-[10.5px] text-swiss-ink3">
-                    版本 rev.{cloud.rev} · 最近同步：{formatSyncTime(cloud.lastSyncedAt)}
+                    rev.{cloud.rev} · {formatSyncTime(cloud.lastSyncedAt)}
                   </p>
                 </div>
               </div>
 
+              {/* Expressive Pill Toggle */}
               <button
+                type="button"
                 onClick={() => cloud.setConfig({ enabled: !cloud.config.enabled })}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  cloud.config.enabled ? "bg-swiss-emerald" : "bg-swiss-ink/20"
+                aria-label="切换云端同步开关"
+                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 ${
+                  cloud.config.enabled ? "bg-swiss-emerald" : "bg-swiss-ink/15"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                    cloud.config.enabled ? "left-[22px]" : "left-0.5"
-                  }`}
+                  className="absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-md transition-transform duration-300"
+                  style={{
+                    transform: cloud.config.enabled
+                      ? "translate3d(20px, 0, 0)"
+                      : "translate3d(0, 0, 0)",
+                    transitionTimingFunction: "cubic-bezier(0.34, 1.48, 0.64, 1)",
+                  }}
                 />
               </button>
             </div>
 
             {cloud.error && (
-              <p className="mt-2 rounded-lg border border-swiss-amber/30 bg-swiss-amberSoft px-2.5 py-1.5 text-[11px] text-swiss-amber">
-                提示：{cloud.error}（本地修改已安全保存，网络恢复或点击下方按钮会自动续传）
+              <p className="mt-2.5 rounded-[14px] bg-swiss-amberSoft px-3 py-1.5 text-[11px] text-swiss-amber">
+                {cloud.error}（本地修改已安全保留）
               </p>
             )}
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
               <button
+                type="button"
                 disabled={busy || !cloud.config.enabled}
                 onClick={() => void cloud.pullNow({ initial: false, silent: false, forceAdopt: true })}
-                className="swiss-btn-ghost flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold disabled:opacity-45"
+                className="swiss-btn-ghost flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold disabled:opacity-45"
               >
-                <CloudDownload size={14} />
-                立即拉取云端最新
+                <CloudDownload size={13} />
+                拉取最新
               </button>
               <button
+                type="button"
                 disabled={busy || !cloud.config.enabled}
                 onClick={() => void cloud.pushNow({ force: true, silent: false })}
-                className="swiss-btn-ink flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold disabled:opacity-45"
+                className="swiss-btn-ink flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold disabled:opacity-45"
               >
-                <CloudUpload size={14} />
-                以本机覆盖存云端
+                <CloudUpload size={13} />
+                覆盖存云端
               </button>
             </div>
           </div>
 
-          {/* Room Key & Pairing */}
-          <div className="rounded-2xl border border-swiss-line bg-white/75 p-3.5">
+          <div className="rounded-[22px] border border-white/90 bg-white/80 p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-bold text-swiss-ink">我的专属同步密钥（Room Key）</span>
+              <span className="font-mono text-[11px] font-bold tracking-[0.06em] text-swiss-ink">
+                ROOM KEY
+              </span>
               <button
+                type="button"
                 onClick={handleCopyCloudPairLink}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-swiss-cobalt hover:underline"
+                className="inline-flex items-center gap-1 rounded-full bg-swiss-cobaltSoft px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-swiss-cobalt"
               >
-                {copied === "cloud" ? <Check size={12} /> : <Link2 size={12} />}
-                {copied === "cloud" ? "已复制" : "复制配对链接"}
+                {copied === "cloud" ? <Check size={11} /> : <Link2 size={11} />}
+                {copied === "cloud" ? "已复制" : "配对链接"}
               </button>
             </div>
-            <p className="mt-0.5 text-[10.5px] text-swiss-ink3">
-              手机、电脑和所有镜像链接默认已绑定同一密钥，改动会自动实时同步（私人 AI API Key 不会上传云端）。
-            </p>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2.5 flex gap-2">
               <input
                 value={roomInput}
                 onChange={(e) => setRoomInput(e.target.value)}
-                className="swiss-input flex-1 rounded-xl px-3 py-2 font-mono text-[11.5px]"
-                placeholder="8-80位专属同步密钥"
+                className="swiss-input flex-1 px-3.5 py-2 font-mono text-[11.5px]"
+                placeholder="8-80位同步密钥"
               />
               <button
+                type="button"
                 onClick={handleSaveCloudConfig}
-                className="swiss-btn-ghost shrink-0 rounded-xl px-3 py-2 text-[11.5px] font-bold"
+                className="swiss-btn-ghost shrink-0 px-3.5 py-2 text-[11.5px] font-bold"
               >
                 应用
               </button>
             </div>
 
             <button
+              type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="mt-2 text-[10.5px] font-medium text-swiss-ink3 hover:text-swiss-ink"
+              className="mt-2.5 font-mono text-[10.5px] text-swiss-ink3 hover:text-swiss-ink"
             >
-              {showAdvanced ? "收起云端接口地址 ▲" : "高级：查看/自定义云端同步接口 ▼"}
+              {showAdvanced ? "收起接口地址 ▲" : "自定义同步接口 ▼"}
             </button>
             {showAdvanced && (
               <input
                 value={endpointInput}
                 onChange={(e) => setEndpointInput(e.target.value)}
-                className="swiss-input mt-1.5 w-full rounded-xl px-3 py-2 font-mono text-[10.5px]"
+                className="swiss-input mt-2 w-full px-3.5 py-2 font-mono text-[10.5px]"
                 placeholder="https://.../api/sync"
               />
             )}
@@ -308,23 +305,22 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
 
       {tab === "calibrate" && (
         <div className="mt-4 space-y-3.5">
-          <div className="rounded-2xl border border-swiss-emerald/25 bg-swiss-emeraldSoft p-3">
+          <div className="rounded-[20px] bg-swiss-emeraldSoft/80 p-3.5">
             <div className="flex items-center gap-2">
-              <Smartphone size={15} className="text-swiss-emerald" />
-              <span className="text-[12px] font-bold text-swiss-ink">当前所在位置</span>
-              <SwissTag tone="emerald">已对齐</SwissTag>
+              <Smartphone size={14} className="text-swiss-emerald" />
+              <span className="font-mono text-[10.5px] font-bold text-swiss-emerald">CURRENT</span>
             </div>
-            <p className="mt-1 text-[11.5px] text-swiss-ink2">
-              {formatLessonFull(state.currentLesson)} · <b>{state.dayPhase}</b>
+            <p className="mt-1 text-[13px] font-bold text-swiss-ink">
+              {formatLessonFull(state.currentLesson)} · {state.dayPhase}
             </p>
           </div>
 
-          <div className="space-y-2.5 rounded-2xl border border-swiss-line bg-white/75 p-3.5">
+          <div className="space-y-3.5 rounded-[22px] border border-white/90 bg-white/80 p-4">
             <div>
-              <label className="block text-[11px] font-semibold text-swiss-ink3">
-                对齐到第几课（1–80 课，之前的课自动标为已完成）
+              <label className="block font-mono text-[10.5px] font-bold text-swiss-ink3">
+                LESSON (1–80)
               </label>
-              <div className="mt-1.5 flex items-center gap-2">
+              <div className="mt-1.5 flex items-center gap-2.5">
                 <input
                   type="number"
                   min={1}
@@ -333,27 +329,28 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
                   onChange={(e) =>
                     setCalLesson(Math.max(1, Math.min(TOTAL_LESSONS, Number(e.target.value) || 1)))
                   }
-                  className="swiss-input w-24 rounded-xl px-3 py-2 font-mono text-[14px] font-bold tnum"
+                  className="swiss-input w-24 px-3.5 py-2 font-mono text-[15px] font-bold tnum"
                 />
-                <span className="truncate text-[12px] text-swiss-ink2">
+                <span className="truncate text-[12.5px] text-swiss-ink2">
                   {formatLessonFull(calLesson)}
                 </span>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-swiss-ink3">
-                今天处于该课的哪一阶段
+              <label className="block font-mono text-[10.5px] font-bold text-swiss-ink3">
+                PHASE
               </label>
               <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                 {(["Day A", "Day B", "Day C", "Review Day"] as DayPhase[]).map((p) => (
                   <button
                     key={p}
+                    type="button"
                     onClick={() => setCalPhase(p)}
-                    className={`rounded-xl border py-2 text-[11px] font-semibold transition ${
+                    className={`swiss-press rounded-[14px] border py-2 text-[11px] font-semibold transition-all ${
                       calPhase === p
-                        ? "border-swiss-ink bg-swiss-ink text-white"
-                        : "border-swiss-line bg-white text-swiss-ink2 hover:border-swiss-ink/30"
+                        ? "border-swiss-ink bg-swiss-ink text-white shadow-glass-ink"
+                        : "border-white/90 bg-white/85 text-swiss-ink2 hover:bg-white"
                     }`}
                   >
                     {p === "Review Day" ? "单元复盘" : p}
@@ -363,11 +360,12 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
 
             <button
+              type="button"
               onClick={handleCalibrate}
-              className="swiss-btn-primary mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold"
+              className="swiss-btn-primary flex w-full items-center justify-center gap-1.5 py-2.5 text-[12.5px] font-bold"
             >
-              <RefreshCw size={14} />
-              应用进度校准并同步云端
+              <RefreshCw size={13} />
+              应用校准
             </button>
           </div>
         </div>
@@ -375,73 +373,75 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
 
       {tab === "code" && (
         <div className="mt-4 space-y-3.5">
-          <div className="rounded-2xl border border-swiss-line bg-white/75 p-3.5">
-            <p className="text-[12px] font-bold text-swiss-ink">① 离线手动导出同步码</p>
-            <p className="mt-0.5 text-[11px] text-swiss-ink3">
-              即使离线也能把全部进度压缩成同步码或直达链接发给另一台设备
-            </p>
+          <div className="rounded-[22px] border border-white/90 bg-white/80 p-4">
+            <p className="font-mono text-[11px] font-bold text-swiss-ink">01 // 导出同步码</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={handleCopyLink}
-                className="swiss-btn-ink flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold"
+                className="swiss-btn-ink flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
               >
-                {copied === "link" ? <Check size={14} /> : <Link2 size={14} />}
-                {copied === "link" ? "已复制链接" : "复制一键同步链接"}
+                {copied === "link" ? <Check size={13} /> : <Link2 size={13} />}
+                {copied === "link" ? "已复制" : "同步链接"}
               </button>
               <button
+                type="button"
                 onClick={handleCopyCode}
-                className="swiss-btn-ghost flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold"
+                className="swiss-btn-ghost flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
               >
-                {copied === "code" ? <Check size={14} /> : <Copy size={14} />}
-                {copied === "code" ? "已复制同步码" : "复制同步码"}
+                {copied === "code" ? <Check size={13} /> : <Copy size={13} />}
+                {copied === "code" ? "已复制" : "同步码"}
               </button>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-swiss-line bg-white/75 p-3.5">
-            <p className="text-[12px] font-bold text-swiss-ink">② 粘贴同步码 / 链接</p>
+          <div className="rounded-[22px] border border-white/90 bg-white/80 p-4">
+            <p className="font-mono text-[11px] font-bold text-swiss-ink">02 // 导入同步码</p>
             <textarea
               rows={3}
               value={pasteCode}
               onChange={(e) => setPasteCode(e.target.value)}
-              placeholder="粘贴 N2F2:... 同步码、同步链接，或旧版备份 JSON 文本"
-              className="swiss-input mt-2 w-full rounded-xl p-2.5 font-mono text-[11px]"
+              placeholder="粘贴 N2F2:... 同步码、链接或 JSON"
+              className="swiss-input mt-2.5 w-full p-3 font-mono text-[11px]"
             />
             <button
+              type="button"
               onClick={handleImportCode}
               disabled={!pasteCode.trim()}
-              className="swiss-btn-primary mt-2 w-full rounded-xl py-2.5 text-[12.5px] font-bold disabled:opacity-45"
+              className="swiss-btn-primary mt-2.5 w-full py-2.5 text-[12.5px] font-bold disabled:opacity-35"
             >
-              立即导入并覆盖当前进度
+              导入并覆盖当前进度
             </button>
           </div>
         </div>
       )}
 
       {tab === "file" && (
-        <div className="mt-4 space-y-3">
-          <div className="rounded-2xl border border-swiss-line bg-white/75 p-3.5">
-            <p className="text-[12px] font-bold text-swiss-ink">兼容旧版 N2-Flow v1/v2 JSON 备份</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-swiss-ink3">
-              可随时导出本地备份文件，或导入旧网址导出的 JSON 备份，导入后将自动同步至云端。
+        <div className="mt-4">
+          <div className="rounded-[22px] border border-white/90 bg-white/80 p-4">
+            <p className="font-mono text-[11px] font-bold text-swiss-ink">JSON BACKUP (v1/v2)</p>
+            <p className="mt-1 text-[11.5px] text-swiss-ink3">
+              导出本地文件备份，或导入旧版 JSON（自动同步至云端）。
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3.5 grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => {
                   exportBackupJson(state);
-                  state.toast("已导出完整 JSON 备份文件", "ok");
+                  state.toast("已导出 JSON 备份", "ok");
                 }}
-                className="swiss-btn-ghost flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold"
+                className="swiss-btn-ghost flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
               >
-                <Download size={14} />
-                导出 JSON 备份
+                <Download size={13} />
+                导出 JSON
               </button>
               <button
+                type="button"
                 onClick={() => fileRef.current?.click()}
-                className="swiss-btn-ink flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12px] font-semibold"
+                className="swiss-btn-ink flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
               >
-                <Upload size={14} />
-                导入 JSON 备份
+                <Upload size={13} />
+                导入 JSON
               </button>
               <input
                 ref={fileRef}

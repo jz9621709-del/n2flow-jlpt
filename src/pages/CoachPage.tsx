@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Bot, Send, Settings2, Sparkles, Trash2 } from "lucide-react";
 import { useN2Store } from "../store/useN2Store";
 import { callRemoteTutor, runLocalTutor } from "../engine/tutor";
-import { MarkdownView, SectionHeader, SwissTag } from "../components/SwissUI";
+import { LiquidCard, MarkdownView, SectionHeader, SwissTag } from "../components/SwissUI";
 
 const QUICK_PROMPTS = [
   "に 和 で 表示场所时怎么区分？",
@@ -71,47 +71,45 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-96px)] flex-col px-4 pb-[104px] pt-5">
+    <div className="flex min-h-[calc(100dvh-88px)] flex-col px-4 pb-[102px] pt-4">
       <SectionHeader
-        index="COACH // AI 私教"
-        title="日语私教与动态排期"
-        sub={
-          hasApiKey
-            ? `已接入在线大模型（${state.settings.ai.model}）· 离线规则兜底`
-            : "内置本地规则引擎 · 支持查 5,805 词库 / 语法辨析 / 自然语言改排期"
-        }
+        index="02"
+        title="AI 私教"
         right={
           <div className="flex items-center gap-1.5">
             {state.chats.length > 0 && (
               <button
+                type="button"
                 onClick={() => {
                   state.clearChat();
                   state.toast("对话已清空", "info");
                 }}
-                className="swiss-btn-ghost flex h-8 w-8 items-center justify-center rounded-lg text-swiss-ink3 hover:text-swiss-red"
+                className="liquid-pill flex h-8 w-8 items-center justify-center rounded-full text-swiss-ink3 hover:text-swiss-red"
                 title="清空记录"
               >
                 <Trash2 size={13} />
               </button>
             )}
             <button
+              type="button"
               onClick={onGoSettings}
-              className="swiss-btn-ghost inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold"
+              className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-swiss-ink2"
             >
-              <Settings2 size={12} />
-              AI 接口
+              <Settings2 size={11} />
+              {hasApiKey ? state.settings.ai.model : "AI 接口"}
             </button>
           </div>
         }
       />
 
-      {/* Quick prompt chips */}
-      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+      {/* Quick Prompt Glass Pills */}
+      <div className="no-scrollbar mb-3.5 flex gap-2 overflow-x-auto pb-1">
         {QUICK_PROMPTS.map((q) => (
           <button
             key={q}
+            type="button"
             onClick={() => sendMessage(q)}
-            className="glass-pill shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium text-swiss-ink2 hover:text-swiss-ink"
+            className="liquid-pill shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] font-medium text-swiss-ink2 hover:text-swiss-ink"
           >
             {q}
           </button>
@@ -121,22 +119,44 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
       {/* Chat Thread */}
       <div className="flex-1 space-y-3 overflow-y-auto pb-4">
         {state.chats.length === 0 ? (
-          <div className="glass-panel rounded-[24px] p-5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-swiss-ink text-white">
-                <Bot size={18} />
+          <LiquidCard className="p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-[16px] bg-gradient-to-br from-[#202430] to-[#111318] text-white shadow-glass-ink">
+                  <Bot size={18} />
+                </div>
+                <div>
+                  <h3 className="text-[15.5px] font-bold tracking-[-0.02em] text-swiss-ink">
+                    N2-FLOW 规划私教
+                  </h3>
+                  <p className="font-mono text-[10.5px] text-swiss-ink3">
+                    L{state.currentLesson} · {state.points} PTS ·{" "}
+                    {hasApiKey ? "ONLINE LLM" : "LOCAL ENGINE"}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-[14px] font-bold text-swiss-ink">N2-FLOW 专属规划私教</h3>
-                <p className="text-[11px] text-swiss-ink3">
-                  当前读取：第 {state.currentLesson} 课 · 余额 {state.points} PTS
+              <span className="h-2 w-2 rounded-full bg-swiss-emerald shadow-[0_0_8px_rgba(5,150,105,0.5)]" />
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-swiss-line pt-4 text-[11.5px] leading-relaxed">
+              <div className="rounded-[18px] bg-white/70 p-3">
+                <span className="block font-mono text-[10px] font-bold text-swiss-ink">
+                  01 · 语法 / 常规调期
+                </span>
+                <p className="mt-1 text-swiss-ink3">
+                  5,805 词库与语法辨析；常规顺延或休假按商店实时价格扣分。
+                </p>
+              </div>
+              <div className="rounded-[18px] bg-swiss-emeraldSoft/70 p-3">
+                <span className="block font-mono text-[10px] font-bold text-swiss-emerald">
+                  02 · 不可抗力通道
+                </span>
+                <p className="mt-1 text-swiss-ink2">
+                  生病、出差、考试周等急事说明原因即可免费整段调期并豁免断卡。
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-[12px] leading-relaxed text-swiss-ink2">
-              你可以问语法、查 5,805 词库或调整节奏。向我申请<b>普通顺延 / 休息 / 补签</b>会自动按积分商店实时价格扣分；若遇到<b>突发急事或不可抗力</b>（生病、出差、考试周等）需要整段大幅延后，直接说明原因即可<b>免扣积分直接调期</b>。
-            </p>
-          </div>
+          </LiquidCard>
         ) : (
           state.chats.map((msg) => (
             <div
@@ -144,57 +164,58 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
               className={`anim-enter flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {msg.role === "user" ? (
-                <div className="glass-panel-dark max-w-[85%] rounded-[20px] rounded-br-md px-3.5 py-2.5 text-[12.5px] leading-relaxed text-white">
+                <div className="liquid-card-ink max-w-[85%] !rounded-[22px] !rounded-br-[6px] px-4 py-2.5 text-[13px] leading-relaxed text-white">
                   {msg.content}
                 </div>
               ) : (
-                <div className="glass-panel max-w-[92%] rounded-[20px] rounded-bl-md p-3.5">
+                <LiquidCard className="max-w-[94%] !rounded-[24px] !rounded-bl-[6px] p-4">
                   <div className="mb-1.5 flex items-center gap-1.5">
                     <Sparkles size={12} className="text-swiss-red" />
                     <span className="swiss-index text-swiss-ink3">
-                      {msg.mode === "ai" ? "REMOTE LLM" : "LOCAL RULE ENGINE"}
+                      {msg.mode === "ai" ? "REMOTE LLM" : "LOCAL ENGINE"}
                     </span>
                   </div>
                   <MarkdownView text={msg.content} />
                   {msg.applied && msg.applied.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1 border-t border-swiss-line pt-2">
+                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-swiss-line pt-2.5">
                       {msg.applied.map((a, idx) => (
                         <SwissTag key={idx} tone="emerald">
-                          已执行：{a}
+                          已执行 · {a}
                         </SwissTag>
                       ))}
                     </div>
                   )}
-                </div>
+                </LiquidCard>
               )}
             </div>
           ))
         )}
 
         {loading && (
-          <div className="glass-panel inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-[12px] text-swiss-ink3">
+          <div className="liquid-pill inline-flex items-center gap-2 rounded-full px-4 py-2 font-mono text-[11px] text-swiss-ink3">
             <span className="h-2 w-2 animate-pulse rounded-full bg-swiss-red" />
-            正在生成回复...
+            思考中...
           </div>
         )}
         <div ref={bottomRef} />
       </div>
 
-      {/* Input Bar */}
-      <div className="glass-panel mt-2 flex items-center gap-2 rounded-[20px] p-2">
+      {/* Rounded Floating Glass Input Bar */}
+      <div className="liquid-dock mt-2 flex items-center gap-2 rounded-[24px] p-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-          placeholder="问日语语法、查词，或直接说怎么改排期..."
-          className="flex-1 bg-transparent px-2.5 py-1.5 text-[12.5px] text-swiss-ink placeholder:text-swiss-ink3 focus:outline-none"
+          placeholder="问语法、查词，或自然语言调整排期..."
+          className="flex-1 bg-transparent px-3 py-1.5 text-[13px] text-swiss-ink placeholder:text-swiss-ink3 focus:outline-none"
         />
         <button
+          type="button"
           onClick={() => sendMessage()}
           disabled={!input.trim() || loading}
-          className="swiss-btn-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl disabled:opacity-40"
+          className="swiss-btn-primary flex h-9 w-9 shrink-0 items-center justify-center !rounded-full disabled:opacity-35"
         >
-          <Send size={15} />
+          <Send size={14} />
         </button>
       </div>
     </div>
