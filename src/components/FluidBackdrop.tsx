@@ -313,7 +313,10 @@ export function FluidBackdrop({
           const locPointer = gl.getUniformLocation(prog, "u_pointer");
           const locRipples = gl.getUniformLocation(prog, "u_ripples[0]");
 
-          const resize = () => {
+          let needsResize = true;
+          const syncCanvasSize = () => {
+            if (!needsResize) return;
+            needsResize = false;
             const { cw, ch } = computeSize();
             if (canvas.width !== cw || canvas.height !== ch) {
               canvas.width = cw;
@@ -321,7 +324,13 @@ export function FluidBackdrop({
               gl.viewport(0, 0, cw, ch);
             }
           };
-          resize();
+          const onResize = () => {
+            needsResize = true;
+            if (reducedMotion && rafId === null && !disposed) {
+              rafId = requestAnimationFrame(render);
+            }
+          };
+          syncCanvasSize();
 
           const start = performance.now();
           let elapsedPaused = 0;
@@ -333,6 +342,8 @@ export function FluidBackdrop({
               rafId = null;
               return;
             }
+            // Resize atomically right before drawArrays -> WebGL buffer is NEVER blank for 1 frame on mobile scroll/bar resize!
+            syncCanvasSize();
             currentTime = reducedMotion ? 2.4 : (now - start - elapsedPaused) * 0.001 + 0.5;
             const targetDrag = dragOffsetRef ? dragOffsetRef.current : 0;
             smoothDrag += (targetDrag - smoothDrag) * 0.14;
@@ -353,6 +364,8 @@ export function FluidBackdrop({
 
             if (!reducedMotion) {
               rafId = requestAnimationFrame(render);
+            } else {
+              rafId = null;
             }
           };
 
@@ -379,7 +392,7 @@ export function FluidBackdrop({
             }
           };
 
-          window.addEventListener("resize", resize);
+          window.addEventListener("resize", onResize);
           document.addEventListener("visibilitychange", onVis);
           canvas.addEventListener("webglcontextlost", onContextLost);
           rafId = requestAnimationFrame(render);
@@ -389,7 +402,7 @@ export function FluidBackdrop({
             if (rafId !== null) cancelAnimationFrame(rafId);
             window.removeEventListener("pointerdown", onPointerDown);
             window.removeEventListener("pointermove", onPointerMove);
-            window.removeEventListener("resize", resize);
+            window.removeEventListener("resize", onResize);
             document.removeEventListener("visibilitychange", onVis);
             canvas.removeEventListener("webglcontextlost", onContextLost);
             gl.deleteBuffer(buf);
@@ -410,16 +423,28 @@ export function FluidBackdrop({
       };
     }
 
-    const resize2d = () => {
+    let needsResize2d = true;
+    const syncSize2d = () => {
+      if (!needsResize2d) return;
+      needsResize2d = false;
       const { cw, ch } = computeSize();
-      canvas.width = cw;
-      canvas.height = ch;
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
     };
-    resize2d();
+    const onResize2d = () => {
+      needsResize2d = true;
+      if (reducedMotion && rafId === null && !disposed) {
+        rafId = requestAnimationFrame(draw2d);
+      }
+    };
+    syncSize2d();
     const start2d = performance.now();
 
     const draw2d = (now: number) => {
       if (disposed || document.hidden) return;
+      syncSize2d();
       currentTime = reducedMotion ? 2.4 : (now - start2d) * 0.001 + 0.5;
       const targetDrag = dragOffsetRef ? dragOffsetRef.current : 0;
       smoothDrag += (targetDrag - smoothDrag) * 0.14;
@@ -497,15 +522,17 @@ export function FluidBackdrop({
 
       if (!reducedMotion) {
         rafId = requestAnimationFrame(draw2d);
+      } else {
+        rafId = null;
       }
     };
 
-    window.addEventListener("resize", resize2d);
+    window.addEventListener("resize", onResize2d);
     rafId = requestAnimationFrame(draw2d);
     return () => {
       disposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize2d);
+      window.removeEventListener("resize", onResize2d);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
     };
@@ -516,7 +543,7 @@ export function FluidBackdrop({
       ref={canvasRef}
       aria-hidden="true"
       className={`pointer-events-none h-full w-full ${className}`}
-      style={{ display: "block" }}
+      style={{ display: "block", backgroundColor: "#F2F4F8" }}
     />
   );
 }

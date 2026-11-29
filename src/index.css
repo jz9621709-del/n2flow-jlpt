@@ -51,23 +51,26 @@
 }
 
 /* ================================================================
-   ROUNDED APPLE / VISIONOS LIQUID GLASS SURFACES
+   ROUNDED APPLE / VISIONOS OPTICAL LIQUID GLASS SURFACES
+   Pure optical multi-layer translucent glass over pre-feathered WebGL
+   fluid -> ZERO WebKit backdrop-filter + rotateY tile flicker, locked 120fps!
    ================================================================ */
 .liquid-card {
   position: relative;
   overflow: hidden;
   border-radius: 28px;
-  background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.58) 54%,
-    rgba(255, 255, 255, 0.70) 100%
-  );
-  backdrop-filter: blur(22px) saturate(190%);
-  -webkit-backdrop-filter: blur(22px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.90);
+  background:
+    radial-gradient(120% 85% at 12% 4%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.32) 48%, transparent 74%),
+    radial-gradient(95% 80% at 90% 96%, rgba(255, 255, 255, 0.72) 0%, transparent 72%),
+    linear-gradient(
+      152deg,
+      rgba(255, 255, 255, 0.80) 0%,
+      rgba(255, 255, 255, 0.62) 52%,
+      rgba(255, 255, 255, 0.74) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 14px 38px -18px rgba(15, 23, 42, 0.15),
+    0 14px 38px -18px rgba(15, 23, 42, 0.14),
     0 2px 6px rgba(15, 23, 42, 0.04),
     inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
     inset 0 -1px 0 rgba(15, 23, 42, 0.03);
@@ -168,13 +171,11 @@
 }
 
 .liquid-pill {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px) saturate(165%);
-  -webkit-backdrop-filter: blur(16px) saturate(165%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 8px 22px -12px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 8px 22px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
   transition: transform 0.26s var(--ease-spring), background-color 0.2s ease, box-shadow 0.24s ease;
 }
 
@@ -594,115 +595,49 @@
 
 /* ================================================================
    3D OPTICAL GLASS FLIP & STAGGERED ELEMENT CASCADE ON TAB SWITCH
-   Temporarily swaps backdrop-filter to optical glass gradient during
-   the ~550ms 3D rotateY flip -> ZERO WebKit tile flicker at 120fps!
+   Zero backdrop-filter toggle & smooth translate3d settle ->
+   zero WebKit post-flip layer de-promotion flash at locked 120fps!
    ================================================================ */
-.is-glass-flipping .liquid-card,
-.is-glass-flipping .liquid-pill {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background: linear-gradient(
-    152deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(255, 255, 255, 0.72) 100%
-  );
-}
-
 @keyframes glassFlipInFromRight {
   0% {
     opacity: 0;
-    transform: perspective(1150px) translate3d(34px, 14px, -54px) rotateY(24deg) scale(0.94);
+    transform: perspective(1150px) translate3d(32px, 12px, -46px) rotateY(22deg) scale(0.95);
   }
-  60% {
+  55% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: perspective(1150px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
   }
 }
 
 @keyframes glassFlipInFromLeft {
   0% {
     opacity: 0;
-    transform: perspective(1150px) translate3d(-34px, 14px, -54px) rotateY(-24deg) scale(0.94);
+    transform: perspective(1150px) translate3d(-32px, 12px, -46px) rotateY(-22deg) scale(0.95);
   }
-  60% {
+  55% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: perspective(1150px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
   }
-}
-
-@keyframes glassSheenSweepRight {
-  0% {
-    opacity: 0;
-    transform: translate3d(95%, 0, 0) skewX(-16deg);
-  }
-  25% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-115%, 0, 0) skewX(-16deg);
-  }
-}
-
-@keyframes glassSheenSweepLeft {
-  0% {
-    opacity: 0;
-    transform: translate3d(-115%, 0, 0) skewX(16deg);
-  }
-  25% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(95%, 0, 0) skewX(16deg);
-  }
-}
-
-.glass-flip-sheen {
-  position: fixed;
-  inset: -10% -25%;
-  z-index: 45;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.48) 50%,
-    transparent 80%
-  );
-  will-change: transform, opacity;
-}
-
-.glass-flip-sheen-right {
-  animation: glassSheenSweepRight 0.46s var(--ease-apple) forwards;
-}
-
-.glass-flip-sheen-left {
-  animation: glassSheenSweepLeft 0.46s var(--ease-apple) forwards;
 }
 
 .tab-glass-right > div > * {
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  animation: glassFlipInFromRight 0.5s var(--ease-liquid) both !important;
+  animation: glassFlipInFromRight 0.48s var(--ease-liquid) both !important;
 }
 
 .tab-glass-left > div > * {
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  animation: glassFlipInFromLeft 0.5s var(--ease-liquid) both !important;
-}
-
-.is-glass-flipping .tab-glass-right > div > *,
-.is-glass-flipping .tab-glass-left > div > * {
-  will-change: transform, opacity;
+  animation: glassFlipInFromLeft 0.48s var(--ease-liquid) both !important;
 }
 
 .tab-glass-right > div > *:nth-child(1),

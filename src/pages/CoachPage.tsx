@@ -200,24 +200,26 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
         <div ref={bottomRef} />
       </div>
 
-      {/* Rounded Floating Glass Input Bar */}
-      <div className="liquid-dock mt-2 flex items-center gap-2 rounded-[24px] p-2">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-          placeholder="问语法、查词，或自然语言调整排期..."
-          className="flex-1 bg-transparent px-3 py-1.5 text-[13px] text-swiss-ink placeholder:text-swiss-ink3 focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={() => sendMessage()}
-          disabled={!input.trim() || loading}
-          className="swiss-btn-primary flex h-9 w-9 shrink-0 items-center justify-center !rounded-full disabled:opacity-35"
-        >
-          <Send size={14} />
-        </button>
-      </div>
+      {/* Rounded Floating Optical Glass Input Bar (zero backdrop-filter inside 3D flip container) */}
+      <LiquidCard interactive={false} className="mt-2 !rounded-[24px] p-2">
+        <div className="flex items-center gap-2">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
+            placeholder="问语法、查词，或自然语言调整排期..."
+            className="flex-1 bg-transparent px-3 py-1.5 text-[13px] text-swiss-ink placeholder:text-swiss-ink3 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => sendMessage()}
+            disabled={!input.trim() || loading}
+            className="swiss-btn-primary flex h-9 w-9 shrink-0 items-center justify-center !rounded-full disabled:opacity-35"
+          >
+            <Send size={14} />
+          </button>
+        </div>
+      </LiquidCard>
     </div>
   );
 }
