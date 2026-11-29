@@ -1,15 +1,12 @@
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
-  Award,
   BookOpen,
   Calendar,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Cloud,
-  CloudOff,
   Coffee,
   Flame,
   Headphones,
@@ -217,84 +214,102 @@ export function TodayPage({
   return (
     <div className="space-y-5 pb-[182px]">
       {/* ===== SWISS MASTHEAD HEADER ===== */}
-      <header className="anim-enter px-4 pt-5">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-swiss-red" />
-              <span className="swiss-index text-swiss-ink3">N2-FLOW // V2.1 SWISS EDITION</span>
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-2.5">
-              <h1 className="font-mono text-[32px] font-extrabold leading-none tracking-[-0.04em] text-swiss-ink tnum">
-                {String(todayDate.getMonth() + 1).padStart(2, "0")}.
-                {String(todayDate.getDate()).padStart(2, "0")}
-              </h1>
-              <div className="text-[12px] font-semibold text-swiss-ink3">
-                <span>{weekdayCn(today)}</span>
-                <span className="mx-1.5 opacity-40">/</span>
-                <span className="font-mono">{todayDate.getFullYear()}</span>
-              </div>
+      <header className="anim-enter px-4 pt-4">
+        {/* Top Architectural Metadata Bar */}
+        <div className="flex items-center justify-between border-b border-swiss-line pb-2.5">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2 w-2 rounded-[1.5px] bg-swiss-red" />
+            <span className="swiss-index text-swiss-ink">N2-FLOW</span>
+            <span className="font-mono text-[10px] text-swiss-ink3">/ 2.1</span>
+          </div>
+
+          {/* Ultra-Minimal Swiss Telemetry Sync Indicator (No bulky pill!) */}
+          <button
+            onClick={onOpenSync}
+            title="点击查看或管理云端同步"
+            className="group inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium text-swiss-ink3 transition hover:bg-white/70 hover:text-swiss-ink"
+          >
+            {!cloudEnabled ? (
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-swiss-ink3/40" />
+                <span className="font-mono tracking-wider">LOCAL</span>
+              </>
+            ) : cloudStatus === "pushing" || cloudStatus === "pulling" ? (
+              <>
+                <RefreshCw size={10} className="animate-spin text-swiss-cobalt" />
+                <span className="font-mono text-swiss-cobalt">
+                  {cloudStatus === "pushing" ? "SAVING" : "SYNCING"}
+                </span>
+              </>
+            ) : cloudStatus === "synced" ? (
+              <>
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-swiss-emerald opacity-40" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-swiss-emerald" />
+                </span>
+                <span className="font-mono tracking-wide text-swiss-ink2 group-hover:text-swiss-ink">
+                  CLOUD · 已同步
+                </span>
+              </>
+            ) : cloudStatus === "offline" || cloudStatus === "error" ? (
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-swiss-amber" />
+                <span className="font-mono text-swiss-amber">待同步</span>
+              </>
+            ) : (
+              <>
+                <span className="h-1.5 w-1.5 rounded-full bg-swiss-ink3/50" />
+                <span className="font-mono">SYNC</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Row 2: Monumental Date + Unified Frosted Glass KPI Module */}
+        <div className="mt-3 flex items-end justify-between gap-3">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-mono text-[34px] font-extrabold leading-none tracking-[-0.045em] text-swiss-ink tnum">
+              {String(todayDate.getMonth() + 1).padStart(2, "0")}.
+              {String(todayDate.getDate()).padStart(2, "0")}
+            </h1>
+            <div className="flex flex-col leading-tight">
+              <span className="text-[11.5px] font-semibold text-swiss-ink2">
+                {weekdayCn(today)}
+              </span>
+              <span className="font-mono text-[10px] text-swiss-ink3">
+                {todayDate.getFullYear()}
+              </span>
             </div>
           </div>
 
-          {/* Right Action Pills: Sync + Points + Streak */}
-          <div className="flex flex-col items-end gap-1.5">
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={onOpenSync}
-                title="云端自动同步状态与多端设置"
-                className="glass-pill flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10.5px] font-semibold text-swiss-ink2 hover:text-swiss-ink"
-              >
-                {!cloudEnabled ? (
-                  <>
-                    <CloudOff size={12} className="text-swiss-ink3" />
-                    <span>仅本地</span>
-                  </>
-                ) : cloudStatus === "pushing" || cloudStatus === "pulling" ? (
-                  <>
-                    <RefreshCw size={12} className="animate-spin text-swiss-cobalt" />
-                    <span className="text-swiss-cobalt">
-                      {cloudStatus === "pushing" ? "保存中" : "同步中"}
-                    </span>
-                  </>
-                ) : cloudStatus === "synced" ? (
-                  <>
-                    <Cloud size={12} className="text-swiss-emerald" />
-                    <span className="text-swiss-emerald">云端同步</span>
-                  </>
-                ) : cloudStatus === "offline" || cloudStatus === "error" ? (
-                  <>
-                    <CloudOff size={12} className="text-swiss-amber" />
-                    <span className="text-swiss-amber">待同步</span>
-                  </>
-                ) : (
-                  <>
-                    <Cloud size={12} className="text-swiss-ink3" />
-                    <span>同步</span>
-                  </>
-                )}
-              </button>
+          {/* Single Unified Swiss Glass Segmented Readout (PTS | Streak) */}
+          <div className="glass-panel flex items-stretch divide-x divide-swiss-line overflow-hidden rounded-[14px]">
+            <button
+              onClick={onOpenPoints}
+              className="flex items-baseline gap-1 px-3 py-1.5 transition hover:bg-white/70"
+              title="打开积分与兑换商店"
+            >
+              <span className="font-mono text-[15px] font-extrabold leading-none text-swiss-ink tnum">
+                {state.points}
+              </span>
+              <span className="font-mono text-[9.5px] font-bold text-swiss-red">PTS</span>
+            </button>
 
-              <button
-                onClick={onOpenPoints}
-                className="glass-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold text-swiss-ink"
-              >
-                <Award size={13} className="text-swiss-red" />
-                <span className="font-mono tnum">{state.points}</span>
-                <span className="font-mono text-[9.5px] text-swiss-ink3">PTS</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-swiss-ink2">
-              <Flame size={13} className="text-swiss-red" />
-              <span className="font-mono font-bold text-swiss-ink tnum">{streak.current}</span>
-              <span>天连击</span>
-              {streak.todayProtectedRest && (
-                <SwissTag tone="cobalt" className="ml-0.5">
-                  护盾保护中
-                </SwissTag>
+            <button
+              onClick={onOpenWeeklyRest}
+              className="flex items-center gap-1 px-2.5 py-1.5 transition hover:bg-white/70"
+              title={streak.todayProtectedRest ? "今日休假护盾保护中，不断卡" : "连续打卡天数"}
+            >
+              {streak.todayProtectedRest ? (
+                <ShieldCheck size={13} className="text-swiss-cobalt" />
+              ) : (
+                <Flame size={13} className="text-swiss-red" />
               )}
-            </div>
+              <span className="font-mono text-[14px] font-extrabold leading-none text-swiss-ink tnum">
+                {streak.current}
+              </span>
+              <span className="text-[10px] font-semibold text-swiss-ink3">天</span>
+            </button>
           </div>
         </div>
       </header>
