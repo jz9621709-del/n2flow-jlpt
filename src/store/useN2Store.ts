@@ -7,6 +7,8 @@ import type {
   ChatMessage,
   DayPhase,
   LessonProgress,
+  MistakeDetail,
+  MistakeItem,
   MistakeType,
   PersistedN2State,
   PointsLedgerEntry,
@@ -244,15 +246,21 @@ interface N2Store extends PersistedN2State {
     note: string;
     lessonId?: number;
     source?: "manual" | "review" | "ai";
-  }) => void;
+    detail?: MistakeDetail;
+  }) => MistakeItem;
   toggleMastered: (id: string) => void;
   removeMistake: (id: string) => void;
 
   pushChat: (msg: ChatMessage) => void;
   patchChatMessage: (id: string, patch: Partial<ChatMessage>) => void;
+  removeChatMessage: (id: string) => void;
   clearChat: () => void;
   setCoachContext: (ctx: string) => void;
-  applyAIPatch: (patch: AIPatch) => { applied: string[]; rejected?: string };
+  applyAIPatch: (patch: AIPatch) => {
+    applied: string[];
+    rejected?: string;
+    addedMistakeIds?: string[];
+  };
 
   setExam: (date: string, label: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
@@ -1162,23 +1170,22 @@ export const useN2Store = create<N2Store>()(
           return { unitReviewEnabled: nextEnabled };
         }),
 
-      addMistake: (item) =>
-        set((s) => ({
-          mistakes: [
-            ...s.mistakes,
-            {
-              id: makeId("mk"),
-              createdAt: new Date().toISOString(),
-              date: todayStr(),
-              type: item.type,
-              front: item.front,
-              note: item.note,
-              lessonId: item.lessonId ?? s.currentLesson,
-              mastered: false,
-              source: item.source ?? "manual",
-            },
-          ],
-        })),
+      addMistake: (item) => {
+        const created: MistakeItem = {
+          id: makeId("mk"),
+          createdAt: new Date().toISOString(),
+          date: todayStr(),
+          type: item.type,
+          front: item.front.trim(),
+          note: item.note.trim(),
+          lessonId: Math.min(TOTAL_LESSONS, Math.max(1, item.lessonId ?? get().currentLesson)),
+          mastered: false,
+          source: item.source ?? "manual",
+          ...(item.detail ? { detail: item.detail } : {}),
+        };
+        set((s) => ({ mistakes: [...s.mistakes, created] }));
+        return created;
+      },
 
       toggleMastered: (id) =>
         set((s) => ({
@@ -1195,12 +1202,16 @@ export const useN2Store = create<N2Store>()(
           chats: s.chats.map((c) => (c.id === id ? { ...c, ...patch } : c)),
         })),
 
+      removeChatMessage: (id) =>
+        set((s) => ({ chats: s.chats.filter((c) => c.id !== id) })),
+
       clearChat: () => set({ chats: [] }),
 
       setCoachContext: (ctx) => set({ coachContext: ctx.slice(0, 500) }),
 
       applyAIPatch: (patch) => {
         const applied: string[] = [];
+        const addedMistakeIds: string[] = [];
         let rejected: string | undefined;
         const s = get();
         const today = todayStr();
@@ -1309,7 +1320,99 @@ export const useN2Store = create<N2Store>()(
         if (Object.keys(next).length > 0) {
           set(next);
         }
-        return { applied, rejected };
+
+        // Handle AI Coach structured mistake additions cleanly via addMistake API
+        if (Array.isArray(patch.addMistakes) && patch.addMistakes.length > 0) {
+          const validTypes = new Set<MistakeType>([
+            "particle",
+            "conjugation",
+            "reading",
+            "listening",
+          ]);
+          for (const rawItem of patch.addMistakes.slice(0, 10)) {
+            const front = typeof rawItem?.front === "string" ? rawItem.front.trim() : "";
+            if (!front) continue;
+            const type: MistakeType = validTypes.has(rawItem.type) ? rawItem.type : "particle";
+            const lessonId =
+              typeof rawItem.lessonId === "number" && Number.isFinite(rawItem.lessonId)
+                ? Math.min(TOTAL_LESSONS, Math.max(1, Math.round(rawItem.lessonId)))
+                : undefined;
+            const rawDetail = rawItem.detail;
+            const cleanTable =
+              rawDetail?.table &&
+              Array.isArray(rawDetail.table.headers) &&
+              rawDetail.table.headers.length > 0 &&
+              Array.isArray(rawDetail.table.rows) &&
+              rawDetail.table.rows.length > 0
+                ? {
+                    ...(typeof rawDetail.table.title === "string" && rawDetail.table.title.trim()
+                      ? { title: rawDetail.table.title.trim() }
+                      : {}),
+                    headers: rawDetail.table.headers.map((h) => String(h ?? "").trim()),
+                    rows: rawDetail.table.rows
+                      .filter((r) => Array.isArray(r) && r.length > 0)
+                      .map((r) => r.map((cell) => String(cell ?? "").trim())),
+                  }
+                : undefined;
+            const cleanExamples = Array.isArray(rawDetail?.examples)
+              ? rawDetail.examples
+                  .filter((ex) => ex && typeof ex.jp === "string" && ex.jp.trim())
+                  .slice(0, 8)
+                  .map((ex) => ({
+                    jp: ex.jp.trim(),
+                    cn: typeof ex.cn === "string" ? ex.cn.trim() : "",
+                    ...(typeof ex.kana === "string" && ex.kana.trim() ? { kana: ex.kana.trim() } : {}),
+                    ...(typeof ex.note === "string" && ex.note.trim() ? { note: ex.note.trim() } : {}),
+                  }))
+              : undefined;
+            const detail: MistakeDetail | undefined = rawDetail
+              ? {
+                  ...(typeof rawDetail.reading === "string" && rawDetail.reading.trim()
+                    ? { reading: rawDetail.reading.trim() }
+                    : {}),
+                  ...(typeof rawDetail.meaning === "string" && rawDetail.meaning.trim()
+                    ? { meaning: rawDetail.meaning.trim() }
+                    : {}),
+                  ...(typeof rawDetail.grammarRule === "string" && rawDetail.grammarRule.trim()
+                    ? { grammarRule: rawDetail.grammarRule.trim() }
+                    : {}),
+                  ...(typeof rawDetail.mistakePoint === "string" && rawDetail.mistakePoint.trim()
+                    ? { mistakePoint: rawDetail.mistakePoint.trim() }
+                    : {}),
+                  ...(typeof rawDetail.memoryTip === "string" && rawDetail.memoryTip.trim()
+                    ? { memoryTip: rawDetail.memoryTip.trim() }
+                    : {}),
+                  ...(typeof rawDetail.sourceQuestion === "string" && rawDetail.sourceQuestion.trim()
+                    ? { sourceQuestion: rawDetail.sourceQuestion.trim() }
+                    : {}),
+                  ...(typeof rawDetail.markdownDetail === "string" && rawDetail.markdownDetail.trim()
+                    ? { markdownDetail: rawDetail.markdownDetail.trim() }
+                    : {}),
+                  ...(cleanExamples && cleanExamples.length > 0 ? { examples: cleanExamples } : {}),
+                  ...(cleanTable ? { table: cleanTable } : {}),
+                }
+              : undefined;
+
+            const created = get().addMistake({
+              type,
+              front,
+              note: typeof rawItem.note === "string" ? rawItem.note.trim() : "",
+              lessonId,
+              source: "ai",
+              detail,
+            });
+            addedMistakeIds.push(created.id);
+            applied.push(
+              `加入错题本「${created.front.slice(0, 18)}${created.front.length > 18 ? "…" : ""}」`
+            );
+          }
+        }
+
+        return {
+          applied,
+          rejected,
+          ...(addedMistakeIds.length > 0 ? { addedMistakeIds } : {}),
+        };
       },
 
       setExam: (examDate, examLabel) =>

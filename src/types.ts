@@ -86,6 +86,39 @@ export interface CustomTask {
   source: "manual" | "ai";
 }
 
+export interface MistakeExample {
+  jp: string;
+  kana?: string;
+  cn: string;
+  note?: string;
+}
+
+export interface MistakeTable {
+  title?: string;
+  headers: string[];
+  rows: string[][];
+}
+
+export interface MistakeDetail {
+  reading?: string;
+  meaning?: string;
+  grammarRule?: string;
+  mistakePoint?: string;
+  memoryTip?: string;
+  sourceQuestion?: string;
+  examples?: MistakeExample[];
+  table?: MistakeTable;
+  markdownDetail?: string;
+}
+
+export interface MistakeDraft {
+  type: MistakeType;
+  front: string;
+  note: string;
+  lessonId?: number;
+  detail?: MistakeDetail;
+}
+
 export interface MistakeItem {
   id: string;
   createdAt: string;
@@ -96,6 +129,7 @@ export interface MistakeItem {
   lessonId: number;
   mastered: boolean;
   source: "manual" | "review" | "ai";
+  detail?: MistakeDetail;
 }
 
 export interface ChatMessage {
@@ -106,6 +140,8 @@ export interface ChatMessage {
   applied?: string[];
   mode?: "local" | "ai";
   error?: string;
+  suggestedMistake?: MistakeDraft;
+  savedMistakeId?: string;
 }
 
 export interface AISettings {
@@ -214,6 +250,8 @@ export interface AIPatch {
   wordCount?: { lessonId: number; count: number };
   customInsertedTask?: string;
   resetReviewForLesson?: number;
+  /** Structured mistake entries added directly via AI coach */
+  addMistakes?: MistakeDraft[];
 }
 
 export interface PersistedN2State {

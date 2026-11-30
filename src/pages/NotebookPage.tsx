@@ -1,25 +1,34 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Award,
   Bell,
   Check,
+  ChevronDown,
+  ChevronsUpDown,
   Coffee,
   Cpu,
+  FileText,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
+  Volume2,
   Wifi,
 } from "lucide-react";
-import type { MistakeType } from "../types";
+import type { MistakeItem, MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
 import { isStubbornCard } from "../engine/ebbinghaus";
 import { exportDailyReminderIcs, exportScheduleIcs } from "../engine/export";
+import { buildDisplaySheetForMistake, hasJapaneseKana } from "../engine/mistakeExtractor";
+import { speakJapanese } from "../engine/tts";
 import { testAIConnection } from "../engine/tutor";
 import {
   GlassModal,
   LiquidCard,
+  MarkdownView,
   SectionHeader,
+  SmoothCollapse,
   SwissSegmented,
   SwissTag,
 } from "../components/SwissUI";
@@ -33,18 +42,304 @@ const FILTER_TABS: Array<{ key: "all" | MistakeType; label: string }> = [
 ];
 
 const AI_PRESETS = [
-  { name: "OpenAI", provider: "openai" as const, baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-  { name: "Gemini", provider: "gemini" as const, baseUrl: "https://generativelanguage.googleapis.com", model: "gemini-2.0-flash" },
-  { name: "DeepSeek", provider: "openai" as const, baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+  {
+    name: "OpenAI",
+    provider: "openai" as const,
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+  },
+  {
+    name: "Gemini",
+    provider: "gemini" as const,
+    baseUrl: "https://generativelanguage.googleapis.com",
+    model: "gemini-2.0-flash",
+  },
+  {
+    name: "DeepSeek",
+    provider: "openai" as const,
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat",
+  },
 ];
+
+function ExpandedMistakeDetails({
+  mistake,
+  rawOpen,
+  onToggleRaw,
+  speakingKey,
+  onSpeak,
+  onToggleMastered,
+  onRemove,
+}: {
+  mistake: MistakeItem;
+  rawOpen: boolean;
+  onToggleRaw: () => void;
+  speakingKey: string | null;
+  onSpeak: (key: string, text: string) => void;
+  onToggleMastered: () => void;
+  onRemove: () => void;
+}) {
+  const sheet = buildDisplaySheetForMistake(mistake);
+  const showExampleNotes = sheet.examples.some((ex) => !!ex.note);
+
+  return (
+    <div className="space-y-3 border-t border-swiss-line bg-white/45 px-4 pb-4 pt-3.5">
+      {/* Section A: Structured 2-Column Core Archive Table */}
+      <div className="overflow-hidden rounded-[18px] border border-swiss-line bg-white/90 shadow-inner">
+        <table className="w-full border-collapse text-left text-[12px]">
+          <tbody className="divide-y divide-swiss-line">
+            {sheet.infoRows.map((row) => {
+              const speakId = `${mistake.id}-${row.label}`;
+              const toneClass =
+                row.highlight === "red"
+                  ? "font-medium text-swiss-red"
+                  : row.highlight === "emerald"
+                  ? "font-medium text-swiss-emerald"
+                  : row.highlight === "cobalt"
+                  ? "font-medium text-swiss-cobalt"
+                  : row.highlight === "amber"
+                  ? "font-medium text-swiss-amber"
+                  : "text-swiss-ink2";
+
+              return (
+                <tr key={row.label} className="align-top">
+                  <th className="w-[82px] shrink-0 whitespace-nowrap bg-swiss-bg/75 px-3 py-2 font-mono text-[10.5px] font-semibold text-swiss-ink3">
+                    {row.label}
+                  </th>
+                  <td className={`px-3 py-2 leading-relaxed ${toneClass}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="break-words">{row.value}</span>
+                      {row.speakText && (
+                        <button
+                          type="button"
+                          onClick={() => onSpeak(speakId, row.speakText!)}
+                          aria-label="朗读日语"
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                            speakingKey === speakId
+                              ? "border-swiss-red bg-swiss-red text-white shadow-sm"
+                              : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-ink"
+                          }`}
+                        >
+                          <Volume2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Section B: Detailed Comparison / Vocab / Grammar Multi-Column Table */}
+      {sheet.table && sheet.table.rows.length > 0 && (
+        <div>
+          <p className="mb-1.5 flex items-center gap-1.5 px-0.5 font-mono text-[10.5px] font-bold tracking-wider text-swiss-ink3">
+            <Sparkles size={11} className="text-swiss-red" />
+            {sheet.table.title ?? "专项详细对照表"}
+          </p>
+          <div
+            data-no-swipe="true"
+            className="overflow-x-auto rounded-[18px] border border-swiss-line bg-white/95 shadow-inner"
+          >
+            <table className="w-full min-w-[300px] border-collapse text-left text-[11.5px]">
+              <thead>
+                <tr className="border-b border-swiss-line bg-swiss-bg/85">
+                  {sheet.table.headers.map((header, hi) => (
+                    <th
+                      key={hi}
+                      className="whitespace-nowrap px-3 py-2 font-mono text-[10.5px] font-bold text-swiss-ink"
+                    >
+                      {header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-swiss-line">
+                {sheet.table.rows.map((cells, ri) => (
+                  <tr
+                    key={ri}
+                    className={ri % 2 === 1 ? "bg-swiss-bg/35" : "bg-white/60"}
+                  >
+                    {cells.map((cell, ci) => {
+                      const canSpeak = ci <= 1 && hasJapaneseKana(cell) && cell.length <= 40;
+                      const cellSpeakId = `${mistake.id}-tbl-${ri}-${ci}`;
+                      return (
+                        <td
+                          key={ci}
+                          className={`px-3 py-2 align-top leading-relaxed ${
+                            ci === 0 ? "font-semibold text-swiss-ink" : "text-swiss-ink2"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <span>{cell}</span>
+                            {canSpeak && (
+                              <button
+                                type="button"
+                                onClick={() => onSpeak(cellSpeakId, cell)}
+                                aria-label="朗读单元内容"
+                                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                                  speakingKey === cellSpeakId
+                                    ? "border-swiss-red bg-swiss-red text-white"
+                                    : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-ink"
+                                }`}
+                              >
+                                <Volume2 size={10} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Section C: Example Sentences Table with Japanese TTS */}
+      {sheet.examples.length > 0 && (
+        <div>
+          <p className="mb-1.5 px-0.5 font-mono text-[10.5px] font-bold tracking-wider text-swiss-ink3">
+            典型例句 · {sheet.examples.length} 句
+          </p>
+          <div
+            data-no-swipe="true"
+            className="overflow-x-auto rounded-[18px] border border-swiss-line bg-white/95 shadow-inner"
+          >
+            <table className="w-full min-w-[290px] border-collapse text-left text-[11.5px]">
+              <thead>
+                <tr className="border-b border-swiss-line bg-swiss-bg/85">
+                  <th className="px-3 py-2 font-mono text-[10.5px] font-bold text-swiss-ink">
+                    日文例句
+                  </th>
+                  <th className="px-3 py-2 font-mono text-[10.5px] font-bold text-swiss-ink">
+                    中文释义
+                  </th>
+                  {showExampleNotes && (
+                    <th className="px-3 py-2 font-mono text-[10.5px] font-bold text-swiss-ink">
+                      解析
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-swiss-line">
+                {sheet.examples.map((ex, ei) => {
+                  const exId = `${mistake.id}-ex-${ei}`;
+                  return (
+                    <tr key={ei} className={ei % 2 === 1 ? "bg-swiss-bg/35" : "bg-white/60"}>
+                      <td className="px-3 py-2 align-top font-semibold text-swiss-ink">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span>{ex.jp}</span>
+                            {ex.kana && (
+                              <span className="mt-0.5 block font-mono text-[10px] font-normal text-swiss-ink3">
+                                {ex.kana}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onSpeak(exId, ex.jp)}
+                            aria-label="朗读例句"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all active:scale-90 ${
+                              speakingKey === exId
+                                ? "border-swiss-red bg-swiss-red text-white"
+                                : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-ink"
+                            }`}
+                          >
+                            <Volume2 size={10} />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 align-top text-swiss-ink2">{ex.cn}</td>
+                      {showExampleNotes && (
+                        <td className="px-3 py-2 align-top text-[11px] text-swiss-ink3">
+                          {ex.note || "—"}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Section D: Collapsible Original Full AI Explanation */}
+      {sheet.markdownDetail && (
+        <div>
+          <button
+            type="button"
+            onClick={onToggleRaw}
+            className="inline-flex items-center gap-1.5 rounded-full border border-swiss-line bg-white/80 px-3 py-1 text-[11px] font-semibold text-swiss-ink2 transition hover:bg-white hover:text-swiss-ink"
+          >
+            <FileText size={11} className="text-swiss-cobalt" />
+            {rawOpen ? "收起完整 AI 原文解析" : "查看完整 AI 原文解析"}
+          </button>
+          <SmoothCollapse open={rawOpen}>
+            <div className="mt-2 rounded-[18px] border border-swiss-line bg-white/85 p-3.5 shadow-inner">
+              <MarkdownView text={sheet.markdownDetail} />
+            </div>
+          </SmoothCollapse>
+        </div>
+      )}
+
+      {/* Section E: Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleMastered}
+            className={`swiss-press inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[11.5px] font-bold transition-all ${
+              mistake.mastered
+                ? "border-swiss-emerald bg-swiss-emerald text-white shadow-sm"
+                : "border-swiss-line bg-white text-swiss-ink hover:border-swiss-emerald hover:text-swiss-emerald"
+            }`}
+          >
+            <Check size={12} />
+            {mistake.mastered ? "已掌握（点击撤销）" : "标记已掌握"}
+          </button>
+          {hasJapaneseKana(mistake.front) && (
+            <button
+              type="button"
+              onClick={() => onSpeak(`${mistake.id}-head`, mistake.front)}
+              className="liquid-pill swiss-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-swiss-ink2"
+            >
+              <Volume2 size={11} />
+              朗读
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onRemove}
+          className="inline-flex items-center gap-1 rounded-full border border-swiss-line bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-swiss-ink3 transition hover:border-swiss-red/40 hover:bg-swiss-redSoft hover:text-swiss-red"
+        >
+          <Trash2 size={11} />
+          删除词条
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function NotebookPage({
   initialSection = "mistakes",
+  highlightMistakeId = null,
+  onClearHighlight,
   onOpenPoints,
   onOpenWeeklyRest,
   onOpenSync,
 }: {
   initialSection?: "mistakes" | "settings";
+  highlightMistakeId?: string | null;
+  onClearHighlight?: () => void;
   onOpenPoints: () => void;
   onOpenWeeklyRest: () => void;
   onOpenSync: () => void;
@@ -52,14 +347,50 @@ export function NotebookPage({
   const state = useN2Store();
   const [section, setSection] = useState<"mistakes" | "settings">(initialSection);
   const [filter, setFilter] = useState<"all" | MistakeType>("all");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [rawMdOpenIds, setRawMdOpenIds] = useState<Record<string, boolean>>({});
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [testingAI, setTestingAI] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    if (!highlightMistakeId) return;
+    setSection("mistakes");
+    setFilter("all");
+    setExpandedIds((prev) => ({ ...prev, [highlightMistakeId]: true }));
+    onClearHighlight?.();
+  }, [highlightMistakeId, onClearHighlight]);
 
   const stubbornCards = state.reviewCards.filter(isStubbornCard);
   const filteredMistakes = state.mistakes
     .filter((m) => filter === "all" || m.type === filter)
     .slice()
     .reverse();
+
+  const allExpanded =
+    filteredMistakes.length > 0 && filteredMistakes.every((m) => !!expandedIds[m.id]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleAllExpand = () => {
+    if (allExpanded) {
+      setExpandedIds({});
+      return;
+    }
+    const next: Record<string, boolean> = {};
+    for (const m of filteredMistakes) next[m.id] = true;
+    setExpandedIds(next);
+  };
+
+  const handleSpeak = (key: string, text: string) => {
+    speakJapanese(text);
+    setSpeakingKey(key);
+    window.setTimeout(() => {
+      setSpeakingKey((cur) => (cur === key ? null : cur));
+    }, 950);
+  };
 
   const handleTestAI = async () => {
     setTestingAI(true);
@@ -111,7 +442,19 @@ export function NotebookPage({
             </LiquidCard>
           )}
 
-          <SwissSegmented value={filter} onChange={setFilter} options={FILTER_TABS} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SwissSegmented value={filter} onChange={setFilter} options={FILTER_TABS} />
+            {filteredMistakes.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAllExpand}
+                className="liquid-pill swiss-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-swiss-ink2"
+              >
+                <ChevronsUpDown size={11} />
+                {allExpanded ? "全部收起" : "全部展开"}
+              </button>
+            )}
+          </div>
 
           {filteredMistakes.length === 0 ? (
             <LiquidCard className="p-8 text-center">
@@ -123,56 +466,100 @@ export function NotebookPage({
           ) : (
             <LiquidCard>
               <div className="divide-y divide-swiss-line">
-                {filteredMistakes.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`swiss-row-interactive flex items-start justify-between gap-3 p-4 ${
-                      m.mastered ? "opacity-55" : ""
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <SwissTag tone={m.mastered ? "emerald" : "red"}>
-                          {FILTER_TABS.find((t) => t.key === m.type)?.label}
-                        </SwissTag>
-                        <span className="font-mono text-[10px] text-swiss-ink3">
-                          L{m.lessonId} · {m.date}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-2 text-[14px] font-semibold text-swiss-ink ${
-                          m.mastered ? "line-through" : ""
-                        }`}
+                {filteredMistakes.map((m) => {
+                  const isExpanded = !!expandedIds[m.id];
+                  return (
+                    <div key={m.id} className={m.mastered ? "opacity-65" : ""}>
+                      {/* Clickable Collapsed Header */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isExpanded}
+                        onClick={() => toggleExpand(m.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleExpand(m.id);
+                          }
+                        }}
+                        className="swiss-row-interactive flex cursor-pointer items-start justify-between gap-3 p-4 text-left"
                       >
-                        {m.front}
-                      </p>
-                      {m.note && <p className="mt-1 text-[12px] text-swiss-ink2">{m.note}</p>}
-                    </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <SwissTag tone={m.mastered ? "emerald" : "red"}>
+                              {FILTER_TABS.find((t) => t.key === m.type)?.label}
+                            </SwissTag>
+                            {m.source === "ai" && <SwissTag tone="cobalt">AI 私教</SwissTag>}
+                            {m.source === "review" && <SwissTag tone="amber">复习</SwissTag>}
+                            <span className="font-mono text-[10px] text-swiss-ink3">
+                              L{m.lessonId} · {m.date}
+                            </span>
+                          </div>
+                          <p
+                            className={`mt-2 text-[14px] font-semibold text-swiss-ink ${
+                              m.mastered ? "line-through" : ""
+                            }`}
+                          >
+                            {m.front}
+                          </p>
+                          {!isExpanded && m.note && (
+                            <p className="mt-1 line-clamp-1 text-[12px] text-swiss-ink2">
+                              {m.note}
+                            </p>
+                          )}
+                        </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => state.toggleMastered(m.id)}
-                        className={`swiss-press flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
-                          m.mastered
-                            ? "border-swiss-emerald bg-swiss-emerald text-white shadow-sm"
-                            : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-emerald"
-                        }`}
-                        title="标记已掌握"
-                      >
-                        <Check size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => state.removeMistake(m.id)}
-                        className="swiss-press flex h-8 w-8 items-center justify-center rounded-full border border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-red"
-                        title="删除"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                        <div
+                          className="flex shrink-0 items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => state.toggleMastered(m.id)}
+                            className={`swiss-press flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                              m.mastered
+                                ? "border-swiss-emerald bg-swiss-emerald text-white shadow-sm"
+                                : "border-swiss-line bg-white text-swiss-ink3 hover:text-swiss-emerald"
+                            }`}
+                            title="标记已掌握"
+                          >
+                            <Check size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(m.id)}
+                            aria-label={isExpanded ? "收起详情" : "展开详情"}
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-swiss-line bg-white text-swiss-ink3 transition hover:text-swiss-ink"
+                          >
+                            <ChevronDown
+                              size={14}
+                              className={`transition-transform duration-300 ${
+                                isExpanded ? "rotate-180 text-swiss-red" : ""
+                              }`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Expandable Detailed Structured Tables */}
+                      <SmoothCollapse open={isExpanded}>
+                        {isExpanded && (
+                          <ExpandedMistakeDetails
+                            mistake={m}
+                            rawOpen={!!rawMdOpenIds[m.id]}
+                            onToggleRaw={() =>
+                              setRawMdOpenIds((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
+                            }
+                            speakingKey={speakingKey}
+                            onSpeak={handleSpeak}
+                            onToggleMastered={() => state.toggleMastered(m.id)}
+                            onRemove={() => state.removeMistake(m.id)}
+                          />
+                        )}
+                      </SmoothCollapse>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </LiquidCard>
           )}

@@ -1,7 +1,19 @@
 import tutorFaqRaw from "../data/tutorFaq.json";
-import type { AIPatch, AISettings, ChatMessage, MistakeType, PersistedN2State } from "../types";
+import type {
+  AIPatch,
+  AISettings,
+  ChatMessage,
+  MistakeDraft,
+  MistakeType,
+  PersistedN2State,
+} from "../types";
 import { LESSONS, formatLessonFull, getLesson } from "./curriculum";
 import { addDays, diffDays, formatShortDate, parseDate, todayStr } from "./dates";
+import {
+  buildMistakeDraftFromExchange,
+  buildMistakeDraftFromTopic,
+  findMatchingFaq,
+} from "./mistakeExtractor";
 import { calcMultiDayRedeemQuotes, calcRedeemQuote, getWeeklyRestDate } from "./points";
 import {
   REVIEW_BUFFER_SAFE_DAYS,
@@ -51,12 +63,9 @@ function searchVocab(query: string, limit = 6) {
 }
 
 function matchLocalKnowledge(state: PersistedN2State, input: string): string | null {
-  const q = normalizeQuery(input);
-
-  for (const item of FAQ_LIST) {
-    if (item.keys.some((k) => q.includes(normalizeQuery(k)))) {
-      return `### ${item.title}\n\n${item.answer}`;
-    }
+  const faq = findMatchingFaq(input);
+  if (faq) {
+    return `### ${faq.title}\n\n${faq.answer}`;
   }
 
   const lessonMatch = input.match(/第\s*(\d{1,2})\s*课/);
@@ -91,7 +100,7 @@ function matchLocalKnowledge(state: PersistedN2State, input: string): string | n
   }
 
   const cur = getLesson(state.currentLesson);
-  return `### 本地规则引擎回复\n\n这个问题更适合接入在线大模型自由回答（可在「错题·设置 → 系统设置 → AI 接口」填写 OpenAI / Gemini / DeepSeek Key）。\n\n离线模式下我可以直接帮你：\n- **查语法对比**：如「に 和 で 怎么区分」「は 和 が」「动词て形变形」「自他动词」\n- **查 5,805 词库**：直接输入日语单词或中文词义\n- **积分代购顺延 / 休息**：如「帮我顺延 1 天」「昨天忘打卡帮我补签」（自动按商店实时动态价扣分）\n- **急事/不可抗力直调日期**：如「生病发烧，有急事需要整段延后 5 天」「期末周推迟到 12 月 10 号」（免扣积分直接调期）\n\n当前所在课程：**${
+  return `### 本地规则引擎回复\n\n这个问题更适合接入在线大模型自由回答（可在「错题·设置 → 系统设置 → AI 接口」填写 OpenAI / Gemini / DeepSeek Key）。\n\n离线模式下我可以直接帮你：\n- **查语法对比**：如「に 和 で 怎么区分」「は 和 が」「动词て形变形」「自他动词」\n- **查 5,805 词库**：直接输入日语单词或中文词义\n- **一键收录错题本**：问完语法或单词后点击「一键加入错题本」，或直接说「把这个加入错题本」\n- **积分代购顺延 / 休息**：如「帮我顺延 1 天」「昨天忘打卡帮我补签」（自动按商店实时动态价扣分）\n- **急事/不可抗力直调日期**：如「生病发烧，有急事需要整段延后 5 天」「期末周推迟到 12 月 10 号」（免扣积分直接调期）\n\n当前所在课程：**${
     cur ? formatLessonFull(cur.id) : `第${state.currentLesson}课`
   }**。`;
 }
@@ -168,14 +177,103 @@ export interface TutorResponse {
   reply: string;
   schedule_updated: boolean;
   updated_state?: AIPatch;
+  suggestedMistake?: MistakeDraft;
   mode: "local" | "ai";
 }
 
-export function runLocalTutor(state: PersistedN2State, input: string): TutorResponse {
+const ADD_MISTAKE_REGEX =
+  /(?:(?:加|添|收|记|存|放|弄)(?:入|进|到|录)?\s*(?:我的)?错题本?|帮我记(?:下来|一下|住)?(?:到?错题)?)/;
+const GENERIC_MISTAKE_REF_REGEX =
+  /^(?:(?:这|那|刚才|刚刚|刚问|上面|上文|上一|前面|上述|该)(?:个|条|位|段|道|点|些)?(?:的)?\s*)*(?:东西|内容|知识点|要点|考点|问题|解答|回答|回复|解释|解析|题目|题|词条|单词|词|语法|句子|例子|它)?$/;
+
+function extractInlineMistakeTopic(input: string): string | null {
+  const quoted = input.match(/[「『"“]([^」』"”]{1,50})[」』"”]/);
+  if (quoted && !ADD_MISTAKE_REGEX.test(quoted[1])) {
+    return quoted[1].trim();
+  }
+  const stripped = input
+    .replace(/(?:请|麻烦|帮我|把|将)/g, " ")
+    .replace(
+      /(?:加(?:入|进|到)|收(?:录|藏)到?|记(?:录|入|到|下来)|存(?:入|进|到)|添加(?:到|进)?|放(?:进|入|到))\s*(?:我的)?错题本?/g,
+      " "
+    )
+    .replace(/[？?！!。，,\s]+/g, " ")
+    .trim();
+  if (!stripped || GENERIC_MISTAKE_REF_REGEX.test(stripped)) {
+    return null;
+  }
+  return stripped;
+}
+
+export function runLocalTutor(
+  state: PersistedN2State,
+  input: string,
+  history: ChatMessage[] = []
+): TutorResponse {
   const today = todayStr();
   const curLesson = getLesson(state.currentLesson);
   const curDays = getLessonDays(state, state.currentLesson);
   const curWords = getLessonWordCount(state, state.currentLesson);
+
+  // 0. Mistake Notebook API: natural-language add from previous answer or inline topic
+  if (ADD_MISTAKE_REGEX.test(input)) {
+    const inlineTopic = extractInlineMistakeTopic(input);
+    let draft: MistakeDraft | null = null;
+
+    if (inlineTopic) {
+      draft = buildMistakeDraftFromTopic(inlineTopic, state);
+    } else {
+      for (let i = history.length - 1; i >= 0; i--) {
+        const msg = history[i];
+        if (msg.role !== "assistant") continue;
+        const prevUser = i > 0 && history[i - 1].role === "user" ? history[i - 1] : undefined;
+        const candidate =
+          msg.suggestedMistake ??
+          buildMistakeDraftFromExchange({
+            question: prevUser?.content,
+            reply: msg.content,
+            state,
+          });
+        if (candidate) {
+          draft = candidate;
+          break;
+        }
+      }
+    }
+
+    if (!draft) {
+      return {
+        reply: `### 暂无历史问答可收录\n\n请先向我提问一个具体语法或单词（例如「に 和 で 怎么区分」），或直接指定词条让我帮你建档：\n- 「把 **荷物** 加入错题本」\n- 「把 **〜わけにはいかない：情理上不能做** 收录到错题本」`,
+        schedule_updated: false,
+        mode: "local",
+      };
+    }
+
+    const detailCols = [
+      draft.detail?.reading ? `假名：${draft.detail.reading}` : "",
+      draft.detail?.table ? `含 ${draft.detail.table.rows.length} 行对比详表` : "",
+      draft.detail?.examples?.length ? `含 ${draft.detail.examples.length} 句例句` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const table = [
+      "| 收录字段 | 归档内容 |",
+      "| --- | --- |",
+      `| 词条 / 考点 | **${draft.front}** |`,
+      `| 错题分类 | ${MISTAKE_LABELS[draft.type]} |`,
+      `| 所属课程 | 第 ${draft.lessonId ?? state.currentLesson} 课 |`,
+      `| 核心摘要 | ${draft.note || "已附详细解析"} |`,
+      ...(detailCols ? [`| 附带详表 | ${detailCols} |`] : []),
+    ].join("\n");
+
+    return {
+      reply: `### 已加入错题本「${draft.front}」\n\n已自动整理为可展开的结构化详情档案，前往「错题 · 设置」点击词条即可展开完整表格：\n\n${table}`,
+      schedule_updated: true,
+      updated_state: { addMistakes: [draft] },
+      mode: "local",
+    };
+  }
 
   // 1. Word count adjustment
   const wordMatch = input.match(/(\d{1,3})\s*(?:个?词|单词)/);
@@ -440,9 +538,15 @@ export function runLocalTutor(state: PersistedN2State, input: string): TutorResp
     };
   }
 
+  const fallbackReply =
+    matchLocalKnowledge(state, input) ?? "请再具体描述一下你的日语问题或排期需求。";
+  const suggestedMistake =
+    buildMistakeDraftFromExchange({ question: input, reply: fallbackReply, state }) ?? undefined;
+
   return {
-    reply: matchLocalKnowledge(state, input) ?? "请再具体描述一下你的日语问题或排期需求。",
+    reply: fallbackReply,
     schedule_updated: false,
+    ...(suggestedMistake ? { suggestedMistake } : {}),
     mode: "local",
   };
 }
@@ -501,21 +605,29 @@ export async function callRemoteTutor(
 ): Promise<TutorResponse> {
   const ai = state.settings.ai;
   if (!ai.apiKey.trim()) {
-    return runLocalTutor(state, userPrompt);
+    return runLocalTutor(state, userPrompt, history);
   }
 
   const provider = detectProvider(ai);
   const sysPrompt = `你是 N2-Flow 的专属日语备考私教与排期规划师，精通《新标准日本语》80 课。
-回答务必简洁、有结构（Markdown 列表/表格）。
-【严格积分与调期规则】
+回答务必简洁、有结构（尽量附 Markdown 对比/变形/词义表格与带中文括号翻译的日文例句，方便一键归档至错题本）。
+【严格积分、调期与错题本接口规则】
 1. 如果用户提出**普通顺延、休息、补签**要求，必须自动通过商店扣分，返回 JSON：
    {"reply":"Markdown回复（告知将按商店实时动态价自动扣分；其中 postpone_1d 顺延 1 天券会中断连续打卡但免自动扣分，extra_rest_day 额外自主休息日受护盾保护不断卡）","schedule_updated":true,"updated_state":{"storeRedeem":{"rewardId":"postpone_1d|extra_rest_day|recover_yesterday","days":1,"targetDate":"YYYY-MM-DD"}}}
 2. 仅当用户说明**急事或不可抗力因素**（生病、出差、考试周、家事、突发紧急状况等）需要推迟或整段大幅延后时，使用免扣分特批调期通道，返回 JSON：
    {"reply":"Markdown回复","schedule_updated":true,"updated_state":{"forceMajeureShift":{"days":5,"resumeDate":"YYYY-MM-DD(可选)","reason":"简短原因"}}}
-3. 其余语法/查词问题直接返回 Markdown 回复即可。`;
+3. 如果用户明确要求**把刚学到的单词/语法/易错点加入或记录到错题本**（如"把这个加入错题本"、"帮我记进错题本"），返回结构化 JSON 写入错题本（务必尽量填写 detailed table 与 examples）：
+   {"reply":"Markdown确认回复","schedule_updated":true,"updated_state":{"addMistakes":[{"type":"particle|conjugation|reading|listening","front":"核心考点或单词标题","note":"一句话核心总结","lessonId":14,"detail":{"reading":"假名(可选)","meaning":"核心释义(可选)","grammarRule":"接续或变形规则(可选)","mistakePoint":"最容易踩坑点","memoryTip":"速记口诀(可选)","examples":[{"jp":"日文例句","cn":"中文翻译","note":"要点(可选)"}],"table":{"title":"对比/变形详表","headers":["列1","列2","列3"],"rows":[["数据1","数据2","数据3"]]},"markdownDetail":"完整Markdown解析(可选)"}}]}}
+4. 其余语法/查词问题直接返回 Markdown 回复即可。`;
 
   const ctxJson = JSON.stringify(buildCoachContextPayload(state));
-  const recent = history.slice(-6).map((m) => ({ role: m.role, content: m.content }));
+  const cleanedHistory =
+    history.length > 0 &&
+    history[history.length - 1].role === "user" &&
+    history[history.length - 1].content === userPrompt
+      ? history.slice(0, -1)
+      : history;
+  const recent = cleanedHistory.slice(-6).map((m) => ({ role: m.role, content: m.content }));
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25000);
@@ -556,7 +668,10 @@ export async function callRemoteTutor(
           .join("") ?? "";
       if (!text) throw new Error("空响应");
       const parsed = parseJsonReply(text);
-      return { ...parsed, mode: "ai" };
+      const suggestedMistake = !parsed.updated_state?.addMistakes?.length
+        ? buildMistakeDraftFromExchange({ question: userPrompt, reply: parsed.reply, state }) ?? undefined
+        : undefined;
+      return { ...parsed, ...(suggestedMistake ? { suggestedMistake } : {}), mode: "ai" };
     }
 
     const base = stripSlash(ai.baseUrl || "https://api.openai.com/v1");
@@ -584,7 +699,10 @@ export async function callRemoteTutor(
     const text = data?.choices?.[0]?.message?.content ?? "";
     if (!text) throw new Error("空响应");
     const parsed = parseJsonReply(text);
-    return { ...parsed, mode: "ai" };
+    const suggestedMistake = !parsed.updated_state?.addMistakes?.length
+      ? buildMistakeDraftFromExchange({ question: userPrompt, reply: parsed.reply, state }) ?? undefined
+      : undefined;
+    return { ...parsed, ...(suggestedMistake ? { suggestedMistake } : {}), mode: "ai" };
   } finally {
     clearTimeout(timer);
   }

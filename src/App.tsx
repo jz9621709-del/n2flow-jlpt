@@ -39,6 +39,7 @@ export default function App() {
   const [navTab, setNavTab] = useState<NavTab>("today");
   const [tabAnimDir, setTabAnimDir] = useState<"left" | "right" | null>(null);
   const [notebookInitSection, setNotebookInitSection] = useState<"mistakes" | "settings">("mistakes");
+  const [highlightMistakeId, setHighlightMistakeId] = useState<string | null>(null);
   const [pointsOpen, setPointsOpen] = useState(false);
   const [weeklyRestOpen, setWeeklyRestOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -256,7 +257,13 @@ export default function App() {
   };
 
   const openAISettings = () => {
+    setHighlightMistakeId(null);
     switchTab("notebook", "right", { targetNotebookSection: "settings" });
+  };
+
+  const openNotebookMistake = (mistakeId?: string) => {
+    setHighlightMistakeId(mistakeId ?? null);
+    switchTab("notebook", "right", { targetNotebookSection: "mistakes" });
   };
 
   const onTouchStart = (e: React.TouchEvent) => {
@@ -416,7 +423,12 @@ export default function App() {
                   onOpenCover={() => setShowCover(true)}
                 />
               )}
-              {tab === "coach" && <CoachPage onGoSettings={openAISettings} />}
+              {tab === "coach" && (
+                <CoachPage
+                  onGoSettings={openAISettings}
+                  onGoNotebook={openNotebookMistake}
+                />
+              )}
               {tab === "roadmap" && (
                 <RoadmapPage onOpenWeeklyRest={() => setWeeklyRestOpen(true)} />
               )}
@@ -424,6 +436,8 @@ export default function App() {
                 <NotebookPage
                   key={notebookInitSection}
                   initialSection={notebookInitSection}
+                  highlightMistakeId={highlightMistakeId}
+                  onClearHighlight={() => setHighlightMistakeId(null)}
                   onOpenPoints={() => setPointsOpen(true)}
                   onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
                   onOpenSync={() => setSyncOpen(true)}

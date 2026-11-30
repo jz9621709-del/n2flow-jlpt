@@ -1,19 +1,46 @@
-import { useRef, useState } from "react";
-import { Bot, Send, Settings2, Sparkles, Trash2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  BookmarkCheck,
+  BookmarkPlus,
+  Bot,
+  Send,
+  Settings2,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from "lucide-react";
+import type { ChatMessage, MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
 import { callRemoteTutor, runLocalTutor } from "../engine/tutor";
+import { buildMistakeDraftFromExchange } from "../engine/mistakeExtractor";
+import { burstFromEvent } from "../components/SparkBurst";
 import { LiquidCard, MarkdownView, SectionHeader, SwissTag } from "../components/SwissUI";
 
 const QUICK_PROMPTS = [
   "に 和 で 表示场所时怎么区分？",
+  "查一下「荷物」是什么意思",
+  "把刚才的知识点加入错题本",
   "帮我顺延 1 天（按商店价扣分）",
   "家里有急事，整段延后 5 天",
   "动词て形变形规则速记",
   "分析我最近的错题薄弱项",
-  "查一下「荷物」是什么意思",
 ];
 
-export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
+const MISTAKE_TYPE_TAG: Record<MistakeType, string> = {
+  particle: "助词 / 语法",
+  conjugation: "动词变形",
+  reading: "词汇 / 读音",
+  listening: "听力盲区",
+};
+
+export function CoachPage({
+  onGoSettings,
+  onGoNotebook,
+}: {
+  onGoSettings: () => void;
+  onGoNotebook: (mistakeId?: string) => void;
+}) {
   const state = useN2Store();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -39,15 +66,17 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
       const latestState = useN2Store.getState();
       const res = hasApiKey
         ? await callRemoteTutor(latestState, latestState.chats, query).catch(() =>
-            runLocalTutor(latestState, query)
+            runLocalTutor(latestState, query, latestState.chats)
           )
-        : runLocalTutor(latestState, query);
+        : runLocalTutor(latestState, query, latestState.chats);
 
       let applied: string[] = [];
+      let savedMistakeId: string | undefined;
       let replyText = res.reply;
-      if (res.schedule_updated && res.updated_state) {
+      if (res.updated_state) {
         const patchResult = useN2Store.getState().applyAIPatch(res.updated_state);
         applied = patchResult.applied;
+        savedMistakeId = patchResult.addedMistakeIds?.[0];
         if (patchResult.rejected) {
           replyText = `${replyText}\n\n> ⚠️ **未能执行扣分调期**：${patchResult.rejected}`;
           state.toast(patchResult.rejected, "warn");
@@ -63,11 +92,63 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
         createdAt: Date.now(),
         applied,
         mode: res.mode,
+        ...(savedMistakeId
+          ? { savedMistakeId }
+          : res.suggestedMistake
+          ? { suggestedMistake: res.suggestedMistake }
+          : {}),
       });
     } finally {
       setLoading(false);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 80);
     }
+  };
+
+  const handleQuickAddMistake = (
+    msg: ChatMessage,
+    msgIdx: number,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    const prevUser =
+      msgIdx > 0 && state.chats[msgIdx - 1]?.role === "user"
+        ? state.chats[msgIdx - 1].content
+        : undefined;
+    const draft =
+      msg.suggestedMistake ??
+      buildMistakeDraftFromExchange({
+        question: prevUser,
+        reply: msg.content,
+        state,
+      });
+
+    if (!draft) {
+      state.toast("该条回复暂无可收录的错题知识点", "info");
+      return;
+    }
+
+    const created = state.addMistake({
+      type: draft.type,
+      front: draft.front,
+      note: draft.note,
+      lessonId: draft.lessonId,
+      source: "ai",
+      detail: draft.detail,
+    });
+    state.patchChatMessage(msg.id, { savedMistakeId: created.id });
+    burstFromEvent(e, { tone: "emerald", count: 14, spread: 64 });
+    state.toast(`已加入错题本「${created.front}」`, "ok");
+  };
+
+  const handleRecallMessage = (msg: ChatMessage) => {
+    if (loading) return;
+    state.removeChatMessage(msg.id);
+    if (msg.role === "user" && !input.trim()) {
+      setInput(msg.content);
+    }
+    state.toast(
+      msg.role === "user" ? "已撤回提问（已回填输入框）" : "已撤回该条私教回复",
+      "info"
+    );
   };
 
   return (
@@ -141,10 +222,10 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
             <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-swiss-line pt-4 text-[11.5px] leading-relaxed">
               <div className="rounded-[18px] bg-white/70 p-3">
                 <span className="block font-mono text-[10px] font-bold text-swiss-ink">
-                  01 · 语法 / 常规调期
+                  01 · 语法 · 错题建档
                 </span>
                 <p className="mt-1 text-swiss-ink3">
-                  5,805 词库与语法辨析；常规顺延或休假按商店实时价格扣分。
+                  5,805 词库与语法辨析；问完可一键收入错题本或撤回单条消息。
                 </p>
               </div>
               <div className="rounded-[18px] bg-swiss-emeraldSoft/70 p-3">
@@ -158,24 +239,74 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
             </div>
           </LiquidCard>
         ) : (
-          state.chats.map((msg) => (
-            <div
-              key={msg.id}
-              className={`anim-enter flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-            >
-              {msg.role === "user" ? (
-                <div className="liquid-card-ink max-w-[85%] !rounded-[22px] !rounded-br-[6px] px-4 py-2.5 text-[13px] leading-relaxed text-white">
-                  {msg.content}
-                </div>
-              ) : (
-                <LiquidCard className="max-w-[94%] !rounded-[24px] !rounded-bl-[6px] p-4">
-                  <div className="mb-1.5 flex items-center gap-1.5">
-                    <Sparkles size={12} className="text-swiss-red" />
-                    <span className="swiss-index text-swiss-ink3">
-                      {msg.mode === "ai" ? "REMOTE LLM" : "LOCAL ENGINE"}
-                    </span>
+          state.chats.map((msg, msgIdx) => {
+            if (msg.role === "user") {
+              return (
+                <div key={msg.id} className="anim-enter flex flex-col items-end gap-1">
+                  <div className="liquid-card-ink max-w-[85%] !rounded-[22px] !rounded-br-[6px] px-4 py-2.5 text-[13px] leading-relaxed text-white">
+                    {msg.content}
                   </div>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleRecallMessage(msg)}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium text-swiss-ink3 transition hover:bg-white/75 hover:text-swiss-ink disabled:opacity-40"
+                    title="撤回此条提问并回填输入框"
+                  >
+                    <Undo2 size={10} />
+                    撤回
+                  </button>
+                </div>
+              );
+            }
+
+            const prevUser =
+              msgIdx > 0 && state.chats[msgIdx - 1]?.role === "user"
+                ? state.chats[msgIdx - 1].content
+                : undefined;
+            const draft =
+              msg.suggestedMistake ??
+              buildMistakeDraftFromExchange({
+                question: prevUser,
+                reply: msg.content,
+                state,
+              });
+            const matchedMistake = msg.savedMistakeId
+              ? state.mistakes.find((m) => m.id === msg.savedMistakeId)
+              : draft
+              ? state.mistakes.find(
+                  (m) =>
+                    m.front === draft.front &&
+                    m.lessonId === (draft.lessonId ?? state.currentLesson)
+                )
+              : undefined;
+            const resolvedSavedId = matchedMistake?.id;
+            const isSaved = !!resolvedSavedId;
+
+            return (
+              <div key={msg.id} className="anim-enter flex justify-start">
+                <LiquidCard className="max-w-[94%] !rounded-[24px] !rounded-bl-[6px] p-4">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles size={12} className="text-swiss-red" />
+                      <span className="swiss-index text-swiss-ink3">
+                        {msg.mode === "ai" ? "REMOTE LLM" : "LOCAL ENGINE"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleRecallMessage(msg)}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium text-swiss-ink3 transition hover:bg-swiss-ink/[0.06] hover:text-swiss-ink disabled:opacity-40"
+                      title="撤回此条回复"
+                    >
+                      <Undo2 size={10.5} />
+                      撤回
+                    </button>
+                  </div>
+
                   <MarkdownView text={msg.content} />
+
                   {msg.applied && msg.applied.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5 border-t border-swiss-line pt-2.5">
                       {msg.applied.map((a, idx) => (
@@ -185,10 +316,47 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
                       ))}
                     </div>
                   )}
+
+                  {(isSaved || draft) && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-swiss-line pt-2.5">
+                      {isSaved ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-swiss-emeraldSoft px-2.5 py-1 text-[11px] font-semibold text-swiss-emerald">
+                            <BookmarkCheck size={12} />
+                            已收录至错题本
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onGoNotebook(resolvedSavedId)}
+                            className="liquid-pill swiss-press inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-cobalt"
+                          >
+                            展开详情表
+                            <ArrowUpRight size={11} />
+                          </button>
+                        </>
+                      ) : (
+                        draft && (
+                          <>
+                            <span className="font-mono text-[10px] font-semibold text-swiss-ink3">
+                              {MISTAKE_TYPE_TAG[draft.type]} · L{draft.lessonId ?? state.currentLesson}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleQuickAddMistake(msg, msgIdx, e)}
+                              className="liquid-pill swiss-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-swiss-ink hover:text-swiss-red"
+                            >
+                              <BookmarkPlus size={12} className="text-swiss-red" />
+                              一键加入错题本
+                            </button>
+                          </>
+                        )
+                      )}
+                    </div>
+                  )}
                 </LiquidCard>
-              )}
-            </div>
-          ))
+              </div>
+            );
+          })
         )}
 
         {loading && (
@@ -207,7 +375,7 @@ export function CoachPage({ onGoSettings }: { onGoSettings: () => void }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-            placeholder="问语法、查词，或自然语言调整排期..."
+            placeholder="问语法、查词、加入错题本或调整排期..."
             className="flex-1 bg-transparent px-3 py-1.5 text-[13px] text-swiss-ink placeholder:text-swiss-ink3 focus:outline-none"
           />
           <button
