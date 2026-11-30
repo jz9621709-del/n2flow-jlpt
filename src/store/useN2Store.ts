@@ -88,7 +88,7 @@ function appendUniqueRestDates(list: string[], fromDate: string, count: number):
  * - Current Lesson: 第13课 (29 words -> 2 days: Day A + Day B)
  * - Day A of Lesson 13 already checked in (yesterday), so today is Lesson 13 Day B (第2/2天)!
  * - Active Ebbinghaus cards for Lesson 13 (D1 due today) & Lesson 12 (D2) & Lesson 11 (D4)
- * - Starting points balance: 60 PTS (balanced for higher redemption difficulty 120/180/220 PTS)
+ * - Starting points balance: 60 PTS (balanced for higher redemption difficulty 150/210/250 PTS)
  */
 export function createSyncedInitialState(): PersistedN2State {
   const today = todayStr();

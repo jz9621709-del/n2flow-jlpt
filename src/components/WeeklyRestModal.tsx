@@ -7,8 +7,11 @@ import {
   todayStr,
   weekdayShort,
 } from "../engine/dates";
-import { getWeeklyRestDate, isRedeemedRestDate } from "../engine/points";
+import { REDEEM_CATALOG, getWeeklyRestDate, isRedeemedRestDate } from "../engine/points";
 import { GlassModal, SwissTag } from "./SwissUI";
+
+const EXTRA_REST_BASE_COST =
+  REDEEM_CATALOG.find((item) => item.id === "extra_rest_day")?.cost ?? 210;
 
 export function WeeklyRestModal({
   open,
@@ -164,7 +167,7 @@ export function WeeklyRestModal({
         <div>
           <p className="text-[12.5px] font-bold text-swiss-ink">需要额外休息日？</p>
           <p className="mt-0.5 font-mono text-[10.5px] text-swiss-ink3">
-            余额 {state.points} PTS · 180 PTS 起
+            余额 {state.points} PTS · {EXTRA_REST_BASE_COST} PTS 起
           </p>
         </div>
         <button

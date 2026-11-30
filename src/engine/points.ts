@@ -53,25 +53,25 @@ export const REDEEM_CATALOG: RedeemOption[] = [
     id: "postpone_1d",
     title: "顺延 1 天券",
     subtitle: "将今日主线向后顺延 1 天，免自动扣分，但会中断连续打卡",
-    cost: 120,
+    cost: 150,
     badge: "顺延",
-    effortHint: "基础 120 PTS（间隔越近越贵 · 会断卡）",
+    effortHint: "基础 150 PTS（间隔越近越贵 · 会断卡）",
   },
   {
     id: "extra_rest_day",
     title: "额外自主休息日",
     subtitle: "本周免费休息日已用时，任选今天或未来一天免打卡休息不断卡",
-    cost: 180,
+    cost: 210,
     badge: "休息",
-    effortHint: "基础 180 PTS（紧贴连休翻倍起）",
+    effortHint: "基础 210 PTS（紧贴连休翻倍起）",
   },
   {
     id: "recover_yesterday",
     title: "昨日补签护盾",
     subtitle: "昨天漏打卡时立即修补记忆链条，恢复连击并退还昨日未打卡扣分",
-    cost: 220,
+    cost: 250,
     badge: "补签",
-    effortHint: "基础 220 PTS（高阶连击挽救）",
+    effortHint: "基础 250 PTS（高阶连击挽救）",
   },
 ];
 
@@ -195,7 +195,8 @@ export function calcRedeemQuote(
   state: Pick<
     PersistedN2State,
     "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates" | "restDates" | "checkins"
-  >,
+  > &
+    Partial<Pick<PersistedN2State, "postpones">>,
   rewardId: RewardId,
   requestedDate = todayStr()
 ): RedeemPriceQuote {
@@ -204,7 +205,11 @@ export function calcRedeemQuote(
   const targetDate = resolveRewardTargetDate(state, rewardId, requestedDate);
 
   const redeemed = Array.from(
-    new Set([...(state.redeemedRestDates ?? []), ...(state.restDates ?? [])])
+    new Set([
+      ...(state.redeemedRestDates ?? []),
+      ...(state.restDates ?? []),
+      ...(state.postpones ?? []),
+    ])
   ).filter((d) => d !== targetDate);
   const weeklyDates = Object.values(state.weeklyRestByWeek ?? {}).filter(
     (d): d is string => !!d && d !== targetDate
@@ -248,15 +253,15 @@ export function calcRedeemQuote(
   } else if (minGapRedeemed !== null && minGapRedeemed <= 3) {
     extraFactor += 0.6;
     reasons.push(`距上次兑换仅 ${minGapRedeemed} 天 +60%`);
+  } else if (minGapAnyRest === 1) {
+    extraFactor += 0.5;
+    reasons.push("紧贴免费休息日连休 +50%");
   } else if (minGapRedeemed !== null && minGapRedeemed <= 6) {
     extraFactor += 0.35;
     reasons.push(`距上次兑换仅 ${minGapRedeemed} 天 +35%`);
   } else if (minGapRedeemed !== null && minGapRedeemed <= 13) {
     extraFactor += 0.15;
     reasons.push(`14天冷却期内（间隔 ${minGapRedeemed} 天）+15%`);
-  } else if (minGapAnyRest === 1) {
-    extraFactor += 0.5;
-    reasons.push("紧贴免费休息日连休 +50%");
   }
 
   if (consecutiveChain >= 2) {
@@ -306,7 +311,8 @@ export function calcMultiDayRedeemQuotes(
   state: Pick<
     PersistedN2State,
     "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates" | "restDates" | "checkins"
-  >,
+  > &
+    Partial<Pick<PersistedN2State, "postpones">>,
   rewardId: RewardId,
   days = 1,
   startDate = todayStr()
@@ -314,15 +320,22 @@ export function calcMultiDayRedeemQuotes(
   const count = rewardId === "recover_yesterday" ? 1 : Math.max(1, Math.min(7, days));
   const simRedeemed = [...(state.redeemedRestDates ?? [])];
   const simRestDates = [...(state.restDates ?? [])];
+  const simPostpones = [...(state.postpones ?? [])];
   const quotes: RedeemPriceQuote[] = [];
   let cursor = startDate;
 
   for (let i = 0; i < count; i++) {
-    const simState = { ...state, redeemedRestDates: simRedeemed, restDates: simRestDates };
+    const simState = {
+      ...state,
+      redeemedRestDates: simRedeemed,
+      restDates: simRestDates,
+      postpones: simPostpones,
+    };
     const q = calcRedeemQuote(simState, rewardId, cursor);
     quotes.push(q);
     if (rewardId === "postpone_1d") {
       if (!simRestDates.includes(q.targetDate)) simRestDates.push(q.targetDate);
+      if (!simPostpones.includes(q.targetDate)) simPostpones.push(q.targetDate);
     } else if (!simRedeemed.includes(q.targetDate)) {
       simRedeemed.push(q.targetDate);
     }

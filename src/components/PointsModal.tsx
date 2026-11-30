@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -22,8 +22,10 @@ import {
   calcStreak,
   countPriorLessonStudyDays,
   getNextTier,
+  getProtectedRestSet,
   getTierForStreak,
   previewTodayCheckinPoints,
+  resolveRewardTargetDate,
 } from "../engine/points";
 import { addDays, formatShortDate, todayStr, weekdayCn } from "../engine/dates";
 import { getTodayPlan } from "../engine/scheduler";
@@ -32,9 +34,52 @@ import { burstFromEvent } from "./SparkBurst";
 
 export function PointsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const state = useN2Store();
-  const [restTargetDate, setRestTargetDate] = useState(todayStr());
-
   const today = todayStr();
+  const protectedSet = getProtectedRestSet(state);
+  const isDateOccupied = (d: string) =>
+    protectedSet.has(d) || state.restDates.includes(d) || !!state.checkins[d]?.completedAt;
+
+  const [postponeTargetDate, setPostponeTargetDate] = useState(() =>
+    resolveRewardTargetDate(state, "postpone_1d", today)
+  );
+  const [restTargetDate, setRestTargetDate] = useState(() =>
+    resolveRewardTargetDate(state, "postpone_1d", today)
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const firstRedeemable = resolveRewardTargetDate(state, "postpone_1d", today);
+    setPostponeTargetDate(firstRedeemable);
+    setRestTargetDate(firstRedeemable);
+  }, [open, today]);
+
+  useEffect(() => {
+    if (!open) return;
+    const firstRedeemable = resolveRewardTargetDate(state, "postpone_1d", today);
+    if (
+      firstRedeemable !== postponeTargetDate &&
+      (postponeTargetDate < today || isDateOccupied(postponeTargetDate))
+    ) {
+      setPostponeTargetDate(firstRedeemable);
+    }
+    if (
+      firstRedeemable !== restTargetDate &&
+      (restTargetDate < today || isDateOccupied(restTargetDate))
+    ) {
+      setRestTargetDate(firstRedeemable);
+    }
+  }, [
+    open,
+    today,
+    postponeTargetDate,
+    restTargetDate,
+    state.checkins,
+    state.restDates,
+    state.redeemedRestDates,
+    state.weeklyRestByWeek,
+    state.forceMajeureDates,
+  ]);
+
   const streak = calcStreak(state, today);
   const todayPlan = getTodayPlan(state);
   const overLessonDayCap =
@@ -56,7 +101,13 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
     id: "postpone_1d" | "extra_rest_day" | "recover_yesterday",
     e: React.MouseEvent<HTMLButtonElement>
   ) => {
-    const res = state.redeemReward(id, id === "extra_rest_day" ? restTargetDate : today);
+    const requested =
+      id === "extra_rest_day"
+        ? restTargetDate
+        : id === "postpone_1d"
+        ? postponeTargetDate
+        : today;
+    const res = state.redeemReward(id, requested);
     if (res.ok) burstFromEvent(e, { tone: "cobalt", count: 16, spread: 72 });
     state.toast(res.message, res.ok ? "ok" : "warn");
   };
@@ -172,8 +223,8 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
         </p>
         <p className="mt-1">
           漏打卡首日 <b className="font-mono text-swiss-red">-20P</b>（连漏{" "}
-          <b className="font-mono text-swiss-red">-30P/天</b>）。兑换间隔越近溢价越高（紧贴免费休{" "}
-          <b>+50%</b>、紧贴兑换连休 <b>+100%</b>，封顶 <b>5.0x</b>，满 14 天回 <b>1.0x</b>）；顺延券会中断连续打卡，额外休息日不断卡；遇不可抗力可在私教免费调期。
+          <b className="font-mono text-swiss-red">-30P/天</b>）。顺延券、额外休息日与补签护盾均适用动态溢价（紧贴免费休{" "}
+          <b>+50%</b>、紧贴兑换连休 <b>+100%</b>、14天内高频 <b>+25%/次</b>，封顶 <b>5.0x</b>，满 14 天回 <b>1.0x</b>）；顺延券会中断连续打卡，额外休息日不断卡；遇不可抗力可在私教免费调期。
         </p>
       </div>
 
@@ -186,13 +237,28 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
 
         <div className="space-y-2.5">
           {REDEEM_CATALOG.map((item) => {
-            const requested = item.id === "extra_rest_day" ? restTargetDate : today;
+            const hasDatePicker = item.id === "postpone_1d" || item.id === "extra_rest_day";
+            const requested =
+              item.id === "extra_rest_day"
+                ? restTargetDate
+                : item.id === "postpone_1d"
+                ? postponeTargetDate
+                : today;
             const quote = calcRedeemQuote(state, item.id, requested);
             const canAfford = state.points >= quote.finalCost;
             const pct = Math.min(100, Math.round((state.points / quote.finalCost) * 100));
             const deficit = Math.max(0, quote.finalCost - state.points);
             const disabledRecover = item.id === "recover_yesterday" && !streak.yesterdayMissed;
+            const disabledOccupied =
+              item.id === "extra_rest_day" && isDateOccupied(quote.targetDate);
             const isSurged = quote.multiplier > 1;
+            const selectedDate = item.id === "postpone_1d" ? postponeTargetDate : restTargetDate;
+            const setSelectedDate =
+              item.id === "postpone_1d" ? setPostponeTargetDate : setRestTargetDate;
+            const effectiveLabel =
+              quote.targetDate === today
+                ? "今天"
+                : `${formatShortDate(quote.targetDate)} ${weekdayCn(quote.targetDate).slice(1)}`;
 
             return (
               <div
@@ -231,13 +297,21 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                     <p className="mt-1 text-[11px] leading-relaxed text-swiss-ink3">
                       {item.subtitle}
                     </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[10px] text-swiss-ink3/85">
+                      <span>{item.effortHint}</span>
+                      {hasDatePicker && (
+                        <span className="font-semibold text-swiss-ink2">
+                          生效日：{effectiveLabel}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <button
                     type="button"
-                    disabled={!canAfford || disabledRecover}
+                    disabled={!canAfford || disabledRecover || disabledOccupied}
                     onClick={(e) => handleRedeem(item.id, e)}
                     className={`shrink-0 rounded-[14px] px-3.5 py-2 text-right font-mono transition ${
-                      canAfford && !disabledRecover
+                      canAfford && !disabledRecover && !disabledOccupied
                         ? "swiss-btn-ink"
                         : "cursor-not-allowed bg-swiss-subtle text-swiss-ink3"
                     }`}
@@ -278,19 +352,27 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                   </div>
                 )}
 
-                {item.id === "extra_rest_day" && (
+                {hasDatePicker && (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-swiss-line pt-2.5">
                     <CalendarClock size={12} className="shrink-0 text-swiss-ink3" />
                     {quickDates.map(({ date: d, offset }) => {
-                      const dQuote = calcRedeemQuote(state, "extra_rest_day", d);
+                      const checkedDone = !!state.checkins[d]?.completedAt;
+                      const occupied = isDateOccupied(d);
+                      const dQuote = occupied ? null : calcRedeemQuote(state, item.id, d);
+                      const isSelected = !occupied && selectedDate === d;
                       return (
                         <button
                           key={d}
                           type="button"
-                          onClick={() => setRestTargetDate(d)}
+                          disabled={occupied}
+                          onClick={() => setSelectedDate(d)}
                           className={`swiss-press shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-all ${
-                            restTargetDate === d
-                              ? "bg-swiss-cobalt text-white shadow-sm"
+                            occupied
+                              ? "cursor-not-allowed bg-swiss-ink/[0.05] text-swiss-ink3/55 line-through"
+                              : isSelected
+                              ? item.id === "postpone_1d"
+                                ? "bg-swiss-amber text-white shadow-sm"
+                                : "bg-swiss-cobalt text-white shadow-sm"
                               : "bg-swiss-subtle text-swiss-ink2 hover:bg-white"
                           }`}
                         >
@@ -299,14 +381,19 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
                             : offset >= 10
                             ? `${formatShortDate(d)}(+${offset}d)`
                             : `${formatShortDate(d)} ${weekdayCn(d).slice(1)}`}
-                          {dQuote.multiplier > 1 && (
-                            <span
-                              className={`ml-1 text-[9px] ${
-                                restTargetDate === d ? "text-amber-200" : "text-swiss-red"
-                              }`}
-                            >
-                              {dQuote.multiplier}x
-                            </span>
+                          {occupied ? (
+                            <span className="ml-1 text-[9px]">{checkedDone ? "已打" : "已休"}</span>
+                          ) : (
+                            dQuote &&
+                            dQuote.multiplier > 1 && (
+                              <span
+                                className={`ml-1 text-[9px] ${
+                                  isSelected ? "text-amber-100" : "text-swiss-red"
+                                }`}
+                              >
+                                {dQuote.multiplier}x
+                              </span>
+                            )
                           )}
                         </button>
                       );
