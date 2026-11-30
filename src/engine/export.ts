@@ -189,7 +189,10 @@ export function exportScheduleIcs(state: PersistedN2State, days = 14) {
 
     if (day.type === "rest") {
       summary = `N2-Flow · ${day.phaseLabel}`;
-      desc = "自主休息日 / 护盾顺延日，连续打卡受保护。";
+      desc =
+        day.restKind === "postpone"
+          ? "主线顺延日（会中断连续打卡，免自动扣分）。"
+          : "自主休息日 / 护盾休息日，连续打卡受保护。";
     } else if (day.type === "unit-review") {
       summary = `N2-Flow · ${day.unitLabel ?? "单元复盘日"}｜第${day.unitLessons?.join("/")}课`;
       desc = getTasksForPhase("Review Day", day.lessonId, { unitLessons: day.unitLessons })

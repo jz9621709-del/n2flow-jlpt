@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AlertTriangle,
   ArrowRight,
   Calendar,
   CheckCircle2,
@@ -135,6 +136,7 @@ export function TodayPage({
   const weeklyRestDate = getWeeklyRestDate(state, today);
   const lesson = getLesson(todayPlan.lessonId);
   const isRestDay = todayPlan.type === "rest";
+  const isPostponeDay = isRestDay && todayPlan.restKind === "postpone";
   const isUnitReview = todayPlan.type === "unit-review";
   const curLessonDays = getLessonDays(state, todayPlan.lessonId);
   const curLessonWordCount = getLessonWordCount(state, todayPlan.lessonId);
@@ -520,28 +522,45 @@ export function TodayPage({
                         ? "cobalt"
                         : todayPlan.restKind === "force-majeure"
                         ? "emerald"
+                        : isPostponeDay
+                        ? "red"
                         : "amber"
                     }
                   >
-                    <ShieldCheck size={10} />
+                    {isPostponeDay ? <AlertTriangle size={10} /> : <ShieldCheck size={10} />}
                     {todayPlan.restKind === "weekly"
                       ? "自主休息"
                       : todayPlan.restKind === "redeemed"
                       ? "护盾休息"
                       : todayPlan.restKind === "force-majeure"
                       ? "急事调期"
-                      : "顺延"}
+                      : "顺延 · 断卡"}
                   </SwissTag>
                   <h3 className="mt-3 text-[20px] font-bold tracking-[-0.025em] text-swiss-ink">
-                    今日休假 · 主线顺延
+                    {isPostponeDay ? "今日顺延 · 打卡已中断" : "今日休假 · 主线顺延"}
                   </h3>
                   <p className="mt-1.5 text-[12.5px] text-swiss-ink2">
-                    连击 <b className="font-mono text-swiss-ink">{streak.current}</b> 天受护盾保护 · 明日{" "}
-                    <b className="text-swiss-ink">{formatLessonShort(tomorrowPlan.lessonId)}</b>
+                    {isPostponeDay ? (
+                      <>
+                        连续打卡已重置（免未打卡扣分）· 明日{" "}
+                        <b className="text-swiss-ink">{formatLessonShort(tomorrowPlan.lessonId)}</b> 从第 1 天起算
+                      </>
+                    ) : (
+                      <>
+                        连击 <b className="font-mono text-swiss-ink">{streak.current}</b> 天受护盾保护 · 明日{" "}
+                        <b className="text-swiss-ink">{formatLessonShort(tomorrowPlan.lessonId)}</b>
+                      </>
+                    )}
                   </p>
                 </div>
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] bg-swiss-cobaltSoft text-swiss-cobalt">
-                  <Coffee size={20} />
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] ${
+                    isPostponeDay
+                      ? "bg-swiss-redSoft text-swiss-red"
+                      : "bg-swiss-cobaltSoft text-swiss-cobalt"
+                  }`}
+                >
+                  {isPostponeDay ? <AlertTriangle size={20} /> : <Coffee size={20} />}
                 </div>
               </div>
 
@@ -1021,10 +1040,14 @@ export function TodayPage({
                   <button
                     type="button"
                     onClick={onOpenPoints}
-                    className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-blue-500 to-swiss-cobalt py-2.5 text-[13px] font-bold text-white shadow-sm"
+                    className={`swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] py-2.5 text-[13px] font-bold text-white shadow-sm ${
+                      isPostponeDay
+                        ? "bg-gradient-to-r from-amber-500 to-rose-500"
+                        : "bg-gradient-to-r from-blue-500 to-swiss-cobalt"
+                    }`}
                   >
-                    <ShieldCheck size={15} />
-                    今日休息中 · 护盾保护
+                    {isPostponeDay ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}
+                    {isPostponeDay ? "今日已顺延 · 连续打卡已中断" : "今日休息中 · 护盾保护"}
                   </button>
                 ) : (
                   <button

@@ -49,11 +49,11 @@ export interface RedeemOption {
 export const REDEEM_CATALOG: RedeemOption[] = [
   {
     id: "postpone_1d",
-    title: "顺延 1 天护盾券",
-    subtitle: "将今日主线向后顺延 1 天，受护盾保护不断连续打卡",
+    title: "顺延 1 天券",
+    subtitle: "将今日主线向后顺延 1 天，免自动扣分，但会中断连续打卡",
     cost: 120,
     badge: "顺延",
-    effortHint: "基础 120 PTS（间隔越近越贵）",
+    effortHint: "基础 120 PTS（间隔越近越贵 · 会断卡）",
   },
   {
     id: "extra_rest_day",
@@ -201,15 +201,13 @@ export function calcRedeemQuote(
   const baseCost = item.cost;
   const targetDate = resolveRewardTargetDate(state, rewardId, requestedDate);
 
-  const redeemed = (state.redeemedRestDates ?? []).filter((d) => d !== targetDate);
+  const redeemed = Array.from(
+    new Set([...(state.redeemedRestDates ?? []), ...(state.restDates ?? [])])
+  ).filter((d) => d !== targetDate);
   const weeklyDates = Object.values(state.weeklyRestByWeek ?? {}).filter(
     (d): d is string => !!d && d !== targetDate
   );
-  const allRestSet = new Set<string>([
-    ...redeemed,
-    ...weeklyDates,
-    ...(state.restDates ?? []).filter((d) => d !== targetDate),
-  ]);
+  const allRestSet = new Set<string>([...redeemed, ...weeklyDates]);
 
   let minGapRedeemed: number | null = null;
   let latestRedeemed: string | null = null;
@@ -313,14 +311,19 @@ export function calcMultiDayRedeemQuotes(
 ): { quotes: RedeemPriceQuote[]; totalCost: number } {
   const count = rewardId === "recover_yesterday" ? 1 : Math.max(1, Math.min(7, days));
   const simRedeemed = [...(state.redeemedRestDates ?? [])];
+  const simRestDates = [...(state.restDates ?? [])];
   const quotes: RedeemPriceQuote[] = [];
   let cursor = startDate;
 
   for (let i = 0; i < count; i++) {
-    const simState = { ...state, redeemedRestDates: simRedeemed };
+    const simState = { ...state, redeemedRestDates: simRedeemed, restDates: simRestDates };
     const q = calcRedeemQuote(simState, rewardId, cursor);
     quotes.push(q);
-    if (!simRedeemed.includes(q.targetDate)) simRedeemed.push(q.targetDate);
+    if (rewardId === "postpone_1d") {
+      if (!simRestDates.includes(q.targetDate)) simRestDates.push(q.targetDate);
+    } else if (!simRedeemed.includes(q.targetDate)) {
+      simRedeemed.push(q.targetDate);
+    }
     cursor = addDays(q.targetDate, 1);
   }
 
@@ -332,13 +335,14 @@ export function calcMultiDayRedeemQuotes(
 
 /**
  * Computes active & longest check-in streak.
- * Weekly rest days, points-redeemed shield days, and AI force-majeure dates
- * smoothly bridge across gaps and NEVER break the streak!
+ * Weekly rest days, points-redeemed extra rest shield days, and AI force-majeure dates
+ * smoothly bridge across gaps and NEVER break the streak.
+ * Plain postpone days (`restDates`) exempt missed-day penalty but DO break the streak.
  */
 export function calcStreak(
   state: Pick<
     PersistedN2State,
-    "checkins" | "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates"
+    "checkins" | "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates" | "restDates"
   >,
   today = todayStr()
 ): {
@@ -346,6 +350,7 @@ export function calcStreak(
   longest: number;
   todayDone: boolean;
   todayProtectedRest: boolean;
+  todayPostponed: boolean;
   bridgedRestCount: number;
   yesterdayMissed: boolean;
 } {
@@ -355,13 +360,16 @@ export function calcStreak(
       .map(([d]) => d)
   );
   const protectedSet = getProtectedRestSet(state);
+  const postponedSet = new Set(state.restDates ?? []);
 
   const todayDone = checkedSet.has(today);
   const todayProtectedRest = !todayDone && protectedSet.has(today);
+  const todayPostponed = !todayDone && !todayProtectedRest && postponedSet.has(today);
 
   let current = 0;
   let bridgedRestCount = 0;
-  let cursor = todayDone || todayProtectedRest ? today : addDays(today, -1);
+  let cursor =
+    todayDone || todayProtectedRest || todayPostponed ? today : addDays(today, -1);
 
   for (let guard = 0; guard < 1500; guard++) {
     if (checkedSet.has(cursor)) {
@@ -415,6 +423,7 @@ export function calcStreak(
     longest: Math.max(longest, current),
     todayDone,
     todayProtectedRest,
+    todayPostponed,
     bridgedRestCount,
     yesterdayMissed,
   };
@@ -423,7 +432,7 @@ export function calcStreak(
 export function previewTodayCheckinPoints(
   state: Pick<
     PersistedN2State,
-    "checkins" | "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates"
+    "checkins" | "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates" | "restDates"
   >,
   options: { allTasksDone: boolean; isUnitReview: boolean },
   today = todayStr()

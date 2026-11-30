@@ -217,7 +217,7 @@ export function generateSchedule(
           ? "积分护盾休息 · 不断卡"
           : restKind === "force-majeure"
           ? "急事/不可抗力延后 · 免扣分"
-          : "顺延 · 休息日";
+          : "顺延日 · 中断打卡";
       result.push({
         ...base,
         type: "rest",

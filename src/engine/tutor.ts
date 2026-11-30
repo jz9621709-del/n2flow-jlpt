@@ -291,7 +291,7 @@ export function runLocalTutor(state: PersistedN2State, input: string): TutorResp
     const days = parseDurationDays(input, 1, 7);
     const wantsRest = /休息|放假/.test(input) && !/顺延/.test(input);
     const rewardId = wantsRest ? "extra_rest_day" : "postpone_1d";
-    const productName = wantsRest ? "额外自主休息日" : "顺延 1 天护盾券";
+    const productName = wantsRest ? "额外自主休息日" : "顺延 1 天券";
     const requestedDate = parseTargetDate(input, today) ?? today;
 
     const { quotes, totalCost } = calcMultiDayRedeemQuotes(state, rewardId, days, requestedDate);
@@ -332,7 +332,11 @@ export function runLocalTutor(state: PersistedN2State, input: string): TutorResp
         quotes.length
       }\n\n${table}\n\n- 剩余积分：**${
         state.points - totalCost
-      } PTS**｜受护盾保护，不会打断连续打卡，也不会触发未打卡自动扣分\n- 调整后预计 **${formatShortDate(
+      } PTS**｜${
+        rewardId === "postpone_1d"
+          ? "主线已顺延，免触发未打卡自动扣分，但**连续打卡已中断**（明日打卡将从第 1 天重新累计；若需不断卡请兑换「额外自主休息日」）"
+          : "受护盾保护，不会打断连续打卡，也不会触发未打卡自动扣分"
+      }\n- 调整后预计 **${formatShortDate(
         impact.finishDate
       )}** 学完全书（考前总复习余量 **${impact.availableAfter} 天**，安全线 ${REVIEW_BUFFER_SAFE_DAYS} 天）`,
       schedule_updated: true,
@@ -505,7 +509,7 @@ export async function callRemoteTutor(
 回答务必简洁、有结构（Markdown 列表/表格）。
 【严格积分与调期规则】
 1. 如果用户提出**普通顺延、休息、补签**要求，必须自动通过商店扣分，返回 JSON：
-   {"reply":"Markdown回复（告知将按商店实时动态价自动扣分）","schedule_updated":true,"updated_state":{"storeRedeem":{"rewardId":"postpone_1d|extra_rest_day|recover_yesterday","days":1,"targetDate":"YYYY-MM-DD"}}}
+   {"reply":"Markdown回复（告知将按商店实时动态价自动扣分；其中 postpone_1d 顺延 1 天券会中断连续打卡但免自动扣分，extra_rest_day 额外自主休息日受护盾保护不断卡）","schedule_updated":true,"updated_state":{"storeRedeem":{"rewardId":"postpone_1d|extra_rest_day|recover_yesterday","days":1,"targetDate":"YYYY-MM-DD"}}}
 2. 仅当用户说明**急事或不可抗力因素**（生病、出差、考试周、家事、突发紧急状况等）需要推迟或整段大幅延后时，使用免扣分特批调期通道，返回 JSON：
    {"reply":"Markdown回复","schedule_updated":true,"updated_state":{"forceMajeureShift":{"days":5,"resumeDate":"YYYY-MM-DD(可选)","reason":"简短原因"}}}
 3. 其余语法/查词问题直接返回 Markdown 回复即可。`;

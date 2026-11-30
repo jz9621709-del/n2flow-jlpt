@@ -93,6 +93,7 @@ export function WeeklyRestModal({
             const isChecked = !!state.checkins[d]?.completedAt;
             const isWeeklyRest = selectedRest === d;
             const isRedeemed = isRedeemedRestDate(state, d);
+            const isPostponed = !isWeeklyRest && !isRedeemed && state.restDates.includes(d);
             const disabled = isChecked || (usedInPast && !isWeeklyRest);
 
             return (
@@ -106,6 +107,8 @@ export function WeeklyRestModal({
                     ? "border-swiss-cobalt bg-gradient-to-b from-blue-500 to-swiss-cobalt text-white shadow-md"
                     : isRedeemed
                     ? "border-swiss-amber/30 bg-swiss-amberSoft text-swiss-amber"
+                    : isPostponed
+                    ? "border-swiss-red/30 bg-swiss-redSoft text-swiss-red"
                     : isChecked
                     ? "border-swiss-emerald/25 bg-swiss-emeraldSoft text-swiss-emerald"
                     : isToday
@@ -128,6 +131,8 @@ export function WeeklyRestModal({
                     <Check size={12} />
                   ) : isRedeemed ? (
                     "护盾"
+                  ) : isPostponed ? (
+                    "顺延"
                   ) : isToday ? (
                     <span className="text-swiss-red">今</span>
                   ) : isPast ? (

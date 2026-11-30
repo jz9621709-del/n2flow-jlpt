@@ -153,6 +153,8 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
                                 ? "cobalt"
                                 : day.restKind === "force-majeure"
                                 ? "emerald"
+                                : day.restKind === "postpone"
+                                ? "red"
                                 : "amber"
                             }
                           >
@@ -160,6 +162,8 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
                               ? "自主休息"
                               : day.restKind === "force-majeure"
                               ? "急事调期"
+                              : day.restKind === "postpone"
+                              ? "顺延 · 断卡"
                               : "护盾休假"}
                           </SwissTag>
                         ) : isCustom ? (
@@ -175,7 +179,9 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
                         {isUnit
                           ? `${day.unitLabel}（L${day.unitLessons?.[0]}–L${day.unitLessons?.[day.unitLessons.length - 1]}）`
                           : isRest
-                          ? "主线顺延 · 护盾保护"
+                          ? day.restKind === "postpone"
+                            ? "主线顺延 · 中断打卡"
+                            : "主线顺延 · 护盾保护"
                           : isCustom
                           ? day.customTask?.title
                           : `L${day.lessonId} · ${lesson?.title ?? formatLessonShort(day.lessonId)}`}

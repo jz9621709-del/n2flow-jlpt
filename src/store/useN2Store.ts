@@ -827,6 +827,7 @@ export const useN2Store = create<N2Store>()(
             penalizedDates: nextPenalized,
             pointsLedger: [...entries, ...state.pointsLedger].slice(0, 80),
             redeemedRestDates: Array.from(new Set([...state.redeemedRestDates, chosenDate])).sort(),
+            restDates: state.restDates.filter((d) => d !== chosenDate),
           });
           return {
             ok: true,
@@ -856,26 +857,41 @@ export const useN2Store = create<N2Store>()(
         }
 
         const nextBalance = state.points - finalCost;
+        const isPostpone = rewardId === "postpone_1d";
         const entry: PointsLedgerEntry = {
           id: makeId("pts"),
           date: today,
           createdAt: new Date().toISOString(),
           delta: -finalCost,
           balanceAfter: nextBalance,
-          reason: `兑换「${item.title}」（生效日 ${chosenDate}${surgeNote}）`,
+          reason: isPostpone
+            ? `兑换「${item.title}」（生效日 ${chosenDate} · 连击已中断${surgeNote}）`
+            : `兑换「${item.title}」（生效日 ${chosenDate}${surgeNote}）`,
           kind: "redeem",
         };
+
+        if (isPostpone) {
+          set({
+            points: nextBalance,
+            pointsLedger: [entry, ...state.pointsLedger].slice(0, 80),
+            restDates: Array.from(new Set([...state.restDates, chosenDate])).sort(),
+            postpones: [...(state.postpones ?? []), chosenDate],
+          });
+          return {
+            ok: true,
+            message: `兑换成功！${chosenDate} 已设为顺延日，连续打卡已中断（-${finalCost} PTS${surgeNote}）`,
+          };
+        }
 
         set({
           points: nextBalance,
           pointsLedger: [entry, ...state.pointsLedger].slice(0, 80),
           redeemedRestDates: Array.from(new Set([...state.redeemedRestDates, chosenDate])).sort(),
+          restDates: state.restDates.filter((d) => d !== chosenDate),
         });
         return {
           ok: true,
-          message: `兑换成功！${chosenDate} 已设为护盾${
-            rewardId === "postpone_1d" ? "顺延日" : "休息日"
-          }（不断卡 · -${finalCost} PTS${surgeNote}）`,
+          message: `兑换成功！${chosenDate} 已设为护盾休息日（不断卡 · -${finalCost} PTS${surgeNote}）`,
         };
       },
 
@@ -912,6 +928,7 @@ export const useN2Store = create<N2Store>()(
         let runningBalance = state.points;
         const addedDates: string[] = [];
         const newEntries: PointsLedgerEntry[] = [];
+        const isPostpone = rewardId === "postpone_1d";
 
         for (const q of quotes) {
           runningBalance -= q.finalCost;
@@ -923,15 +940,36 @@ export const useN2Store = create<N2Store>()(
             createdAt: new Date().toISOString(),
             delta: -q.finalCost,
             balanceAfter: runningBalance,
-            reason: `AI 私教代购「${item.title}」（生效日 ${q.targetDate}${surge}）`,
+            reason: isPostpone
+              ? `AI 私教代购「${item.title}」（生效日 ${q.targetDate} · 连击中断${surge}）`
+              : `AI 私教代购「${item.title}」（生效日 ${q.targetDate}${surge}）`,
             kind: "redeem",
           });
         }
 
+        if (isPostpone) {
+          set({
+            points: runningBalance,
+            pointsLedger: [...newEntries.reverse(), ...state.pointsLedger].slice(0, 80),
+            restDates: Array.from(new Set([...state.restDates, ...addedDates])).sort(),
+            postpones: [...(state.postpones ?? []), ...addedDates],
+          });
+
+          return {
+            ok: true,
+            totalCost,
+            quotes,
+            dates: addedDates,
+            message: `已自动扣除商店积分 ${totalCost} PTS（${addedDates.join("、")} 已设为顺延日 · 连续打卡将中断）`,
+          };
+        }
+
+        const addedSet = new Set(addedDates);
         set({
           points: runningBalance,
           pointsLedger: [...newEntries.reverse(), ...state.pointsLedger].slice(0, 80),
           redeemedRestDates: Array.from(new Set([...state.redeemedRestDates, ...addedDates])).sort(),
+          restDates: state.restDates.filter((d) => !addedSet.has(d)),
         });
 
         return {
@@ -939,9 +977,7 @@ export const useN2Store = create<N2Store>()(
           totalCost,
           quotes,
           dates: addedDates,
-          message: `已自动扣除商店积分 ${totalCost} PTS（${addedDates.join("、")} 已设为护盾${
-            rewardId === "postpone_1d" ? "顺延" : "休息"
-          }）`,
+          message: `已自动扣除商店积分 ${totalCost} PTS（${addedDates.join("、")} 已设为护盾休息）`,
         };
       },
 

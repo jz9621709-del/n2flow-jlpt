@@ -154,7 +154,7 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
         <p className="mt-1">
           漏打卡首日 <b className="font-mono text-swiss-red">-20P</b>（连漏{" "}
           <b className="font-mono text-swiss-red">-30P/天</b>）。兑换间隔越近溢价越高（紧贴免费休{" "}
-          <b>+50%</b>、紧贴兑换连休 <b>+100%</b>，封顶 <b>5.0x</b>，满 14 天回 <b>1.0x</b>）；遇不可抗力可在私教免费调期。
+          <b>+50%</b>、紧贴兑换连休 <b>+100%</b>，封顶 <b>5.0x</b>，满 14 天回 <b>1.0x</b>）；顺延券会中断连续打卡，额外休息日不断卡；遇不可抗力可在私教免费调期。
         </p>
       </div>
 
@@ -162,7 +162,7 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
       <div className="mt-5">
         <div className="mb-2 flex items-center gap-1.5 px-0.5 text-[12px] font-bold text-swiss-ink">
           <ShieldCheck size={14} className="text-swiss-cobalt" />
-          护盾兑换商店
+          积分兑换商店
         </div>
 
         <div className="space-y-2.5">
