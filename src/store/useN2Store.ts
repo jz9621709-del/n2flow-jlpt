@@ -5,6 +5,7 @@ import type {
   AISettings,
   AppSettings,
   ChatMessage,
+  CheckinRecord,
   DayPhase,
   LessonProgress,
   MistakeDetail,
@@ -20,6 +21,7 @@ import { addDays, diffDays, firstSundayOf, getWeekKey, todayStr } from "../engin
 import { applyReviewFeedback, createReviewCard } from "../engine/ebbinghaus";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  MAX_LESSON_POINTS_DAYS,
   MISSED_DAY_PENALTY_BASE,
   MISSED_DAY_PENALTY_CONSECUTIVE,
   MOJITEST_COMBO_BONUS,
@@ -28,15 +30,19 @@ import {
   REDEEM_CATALOG,
   type RedeemPriceQuote,
   type RewardId,
+  calcCheckinTaskBonus,
   calcMultiDayRedeemQuotes,
   calcRedeemQuote,
   calcStreak,
+  countPriorLessonStudyDays,
   getProtectedRestSet,
   previewTodayCheckinPoints,
 } from "../engine/points";
 import {
+  getLessonDays,
   getLessonWordCount,
   getPhasesForDays,
+  getPrevCompletedTaskMap,
   getTasksForDay,
   getTodayPlan,
 } from "../engine/scheduler";
@@ -183,8 +189,25 @@ interface N2Store extends PersistedN2State {
   settleMissedDays: (today?: string) => { missedDates: string[]; totalDeducted: number };
 
   setTaskDone: (date: string, taskId: string, done: boolean) => void;
-  toggleTask: (taskId: string) => void;
-  checkIn: (date?: string) => { pointsAwarded: number; enteredUnitReview: number | null };
+  toggleTask: (taskId: string) => {
+    checked: boolean;
+    pointsDelta: number;
+    checkinUndone?: boolean;
+    lessonCompleted?: boolean;
+    overLessonDayCap?: boolean;
+  };
+  checkIn: (date?: string) => {
+    ok: boolean;
+    pointsAwarded: number;
+    enteredUnitReview: number | null;
+    lessonCompleted?: boolean;
+    overLessonDayCap?: boolean;
+    message?: string;
+  };
+  undoCheckIn: (
+    date?: string,
+    options?: { clearTodayTasks?: boolean }
+  ) => { ok: boolean; pointsRefunded: number };
 
   toggleMojitest: (
     kind: "review" | "new",
@@ -197,6 +220,7 @@ interface N2Store extends PersistedN2State {
     rating?: "easy" | "hard",
     date?: string
   ) => { pointsAwarded: number };
+  undoDailyGrammarBrowse: (date?: string) => { ok: boolean; pointsRefunded: number };
 
   reviewFeedback: (lessonId: number, rating: ReviewRating) => void;
 
@@ -376,10 +400,161 @@ export const useN2Store = create<N2Store>()(
 
       toggleTask: (taskId) => {
         const today = todayStr();
-        const rec = get().checkins[today];
-        if (rec?.completedAt) return;
-        const already = rec?.taskIds.includes(taskId) ?? false;
-        get().setTaskDone(today, taskId, !already);
+        const state = get();
+        const plan = getTodayPlan(state);
+        const tasks = getTasksForDay(state, plan);
+        const targetTask = tasks.find((t) => t.id === taskId);
+        if (!targetTask) {
+          return { checked: false, pointsDelta: 0 };
+        }
+
+        const isLearn = plan.type === "learn";
+        const isUnitReview = plan.type === "unit-review";
+        const prevCompletedMap = isLearn
+          ? getPrevCompletedTaskMap(state, plan.lessonId, today)
+          : {};
+
+        // Tasks finished on an earlier study day stay locked completed
+        if (prevCompletedMap[taskId]) {
+          return { checked: true, pointsDelta: 0 };
+        }
+
+        const rec = state.checkins[today];
+        const validIds = new Set(tasks.map((t) => t.id));
+        const beforeTodayIds = (rec?.taskIds ?? []).filter(
+          (id) => validIds.has(id) && !prevCompletedMap[id]
+        );
+        const already = beforeTodayIds.includes(taskId);
+        const nextChecked = !already;
+
+        if (!rec?.completedAt) {
+          get().setTaskDone(today, taskId, nextChecked);
+          return { checked: nextChecked, pointsDelta: 0 };
+        }
+
+        // Post-checkin toggle: auto-adds or auto-refunds incremental points & updates lesson completion!
+        const afterTodayIds = nextChecked
+          ? [...beforeTodayIds, taskId]
+          : beforeTodayIds.filter((id) => id !== taskId);
+
+        if (afterTodayIds.length === 0) {
+          const undone = get().undoCheckIn(today, { clearTodayTasks: true });
+          return {
+            checked: false,
+            pointsDelta: -undone.pointsRefunded,
+            checkinUndone: true,
+          };
+        }
+
+        const isDoneNow = (ids: string[]) =>
+          tasks.length > 0 && tasks.every((t) => !!prevCompletedMap[t.id] || ids.includes(t.id));
+        const beforeAllDone = isDoneNow(beforeTodayIds);
+        const afterAllDone = isDoneNow(afterTodayIds);
+
+        const baseLessonId = rec.lessonId ?? plan.lessonId;
+        const isCapped =
+          isLearn &&
+          (!!rec.overLessonDayCap ||
+            countPriorLessonStudyDays(state, baseLessonId, today) >= MAX_LESSON_POINTS_DAYS);
+
+        const beforeBonus = calcCheckinTaskBonus(beforeTodayIds.length, beforeAllDone, isCapped);
+        const afterBonus = calcCheckinTaskBonus(afterTodayIds.length, afterAllDone, isCapped);
+        const rawDelta =
+          afterBonus.extraTaskBonus +
+          afterBonus.fullTaskBonus -
+          (beforeBonus.extraTaskBonus + beforeBonus.fullTaskBonus);
+        const actualDelta =
+          rawDelta >= 0 ? rawDelta : -Math.min(state.points, Math.abs(rawDelta));
+        const nextBalance = Math.max(0, state.points + actualDelta);
+
+        const ledgerAdds: PointsLedgerEntry[] = [];
+        if (actualDelta !== 0) {
+          ledgerAdds.push({
+            id: makeId("pts"),
+            date: today,
+            createdAt: new Date().toISOString(),
+            delta: actualDelta,
+            balanceAfter: nextBalance,
+            reason:
+              actualDelta > 0
+                ? `追加任务「${targetTask.title}」${
+                    afterBonus.fullTaskBonus > beforeBonus.fullTaskBonus ? " + 本课全清" : ""
+                  }`
+                : `取消任务「${targetTask.title}」（退回积分）`,
+            kind: isUnitReview ? "unit" : "checkin",
+          });
+        }
+
+        const nextLessons = { ...state.lessons };
+        let nextCurrentLesson = state.currentLesson;
+        let nextDayPhase = state.dayPhase;
+        let lessonCompleted = false;
+
+        if (isLearn) {
+          const curProg: LessonProgress = {
+            ...(nextLessons[baseLessonId] ?? { id: baseLessonId, status: "in_progress" }),
+            completedTasks: { ...(nextLessons[baseLessonId]?.completedTasks ?? {}) },
+          };
+          if (nextChecked) {
+            curProg.completedTasks![taskId] = today;
+          } else {
+            delete curProg.completedTasks![taskId];
+          }
+
+          if (afterAllDone) {
+            lessonCompleted = true;
+            curProg.dayBDoneAt = today;
+            curProg.status = "completed";
+            curProg.stars = 5;
+
+            const alreadyDoneUnit = (state.completedUnitReviews ?? []).includes(baseLessonId);
+            if (state.unitReviewEnabled && isUnitEndLesson(baseLessonId) && !alreadyDoneUnit) {
+              nextCurrentLesson = baseLessonId;
+              nextDayPhase = "Review Day";
+            } else {
+              nextCurrentLesson = Math.min(TOTAL_LESSONS, baseLessonId + 1);
+              nextDayPhase = "Day A";
+              if (!nextLessons[nextCurrentLesson]) {
+                nextLessons[nextCurrentLesson] = { id: nextCurrentLesson, status: "in_progress" };
+              }
+            }
+          } else {
+            curProg.status = "in_progress";
+            delete curProg.dayBDoneAt;
+            const lessonDaysCount = getLessonDays(state, baseLessonId);
+            const phases = getPhasesForDays(lessonDaysCount);
+            const basePhase = rec.phase ?? plan.phase;
+            const phaseIdx = phases.indexOf(basePhase) >= 0 ? phases.indexOf(basePhase) : 0;
+            nextCurrentLesson = baseLessonId;
+            nextDayPhase = phases[Math.min(phaseIdx + 1, phases.length - 1)];
+          }
+          nextLessons[baseLessonId] = curProg;
+        }
+
+        set({
+          checkins: {
+            ...state.checkins,
+            [today]: {
+              ...rec,
+              taskIds: afterTodayIds,
+              pointsAwarded: Math.max(0, (rec.pointsAwarded ?? 0) + actualDelta),
+            },
+          },
+          lessons: nextLessons,
+          currentLesson: nextCurrentLesson,
+          dayPhase: nextDayPhase,
+          points: nextBalance,
+          pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+          lastPointsGain:
+            actualDelta > 0 ? { amount: actualDelta, stamp: Date.now() } : state.lastPointsGain,
+        });
+
+        return {
+          checked: nextChecked,
+          pointsDelta: actualDelta,
+          lessonCompleted,
+          overLessonDayCap: isCapped,
+        };
       },
 
       toggleMojitest: (kind, date = todayStr()) => {
@@ -520,14 +695,20 @@ export const useN2Store = create<N2Store>()(
           return { pointsAwarded: 0 };
         }
 
-        const hasCard = state.reviewCards.some((c) => c.lessonId === lessonId && !c.archived);
+        const existingCard = state.reviewCards.find((c) => c.lessonId === lessonId && !c.archived);
         let nextCards = state.reviewCards;
-        if (hasCard) {
+        let createdCardId: string | undefined;
+        const prevCardSnapshot = existingCard
+          ? { ...existingCard, bonusDates: [...existingCard.bonusDates] }
+          : null;
+
+        if (existingCard) {
           nextCards = state.reviewCards.map((c) =>
             c.lessonId === lessonId && !c.archived ? applyReviewFeedback(c, rating, date) : c
           );
         } else {
           const fresh = createReviewCard(lessonId, date, getLessonWordCount(state, lessonId));
+          createdCardId = fresh.id;
           nextCards = [...state.reviewCards, applyReviewFeedback(fresh, rating, date)];
         }
 
@@ -552,6 +733,8 @@ export const useN2Store = create<N2Store>()(
               grammarReviewedLessonId: lessonId,
               grammarReviewedStage: stageLabel,
               grammarPointsAwarded: true,
+              grammarPrevCardSnapshot: prevCardSnapshot,
+              grammarCreatedCardId: createdCardId,
             },
           },
           points: nextBalance,
@@ -562,46 +745,141 @@ export const useN2Store = create<N2Store>()(
         return { pointsAwarded: delta };
       },
 
+      undoDailyGrammarBrowse: (date = todayStr()) => {
+        const state = get();
+        const prev = state.checkins[date];
+        if (!prev?.grammarPointsAwarded) {
+          return { ok: false, pointsRefunded: 0 };
+        }
+
+        const refund = Math.min(state.points, DAILY_GRAMMAR_BROWSE_POINTS);
+        const nextBalance = Math.max(0, state.points - refund);
+
+        let nextCards = state.reviewCards;
+        if (prev.grammarCreatedCardId) {
+          nextCards = nextCards.filter((c) => c.id !== prev.grammarCreatedCardId);
+        } else if (prev.grammarPrevCardSnapshot) {
+          const snap = prev.grammarPrevCardSnapshot;
+          nextCards = nextCards.map((c) => (c.id === snap.id ? snap : c));
+        }
+
+        const nextRec = { ...prev };
+        delete nextRec.grammarReviewedLessonId;
+        delete nextRec.grammarReviewedStage;
+        delete nextRec.grammarPointsAwarded;
+        delete nextRec.grammarPrevCardSnapshot;
+        delete nextRec.grammarCreatedCardId;
+
+        const ledgerAdds: PointsLedgerEntry[] = [];
+        if (refund > 0) {
+          ledgerAdds.push({
+            id: makeId("pts"),
+            date,
+            createdAt: new Date().toISOString(),
+            delta: -refund,
+            balanceAfter: nextBalance,
+            reason: "取消今日语法重点浏览（退回积分）",
+            kind: "grammar",
+          });
+        }
+
+        set({
+          reviewCards: nextCards,
+          checkins: { ...state.checkins, [date]: nextRec },
+          points: nextBalance,
+          pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+        });
+
+        return { ok: true, pointsRefunded: refund };
+      },
+
       checkIn: (date = todayStr()) => {
         const state = get();
         if (state.checkins[date]?.completedAt) {
-          return { pointsAwarded: 0, enteredUnitReview: null };
+          return { ok: false, pointsAwarded: 0, enteredUnitReview: null };
         }
 
         const plan = getTodayPlan(state);
         const tasks = getTasksForDay(state, plan);
-        const checkedTaskIds = state.checkins[date]?.taskIds ?? [];
-        const allTasksDone = tasks.length > 0 && tasks.every((t) => checkedTaskIds.includes(t.id));
+        const isLearn = plan.type === "learn";
         const isUnitReview = plan.type === "unit-review";
+        const prevCompletedMap = isLearn
+          ? getPrevCompletedTaskMap(state, plan.lessonId, date)
+          : {};
+        const validIds = new Set(tasks.map((t) => t.id));
+        const todayCheckedIds = (state.checkins[date]?.taskIds ?? []).filter(
+          (id) => validIds.has(id) && !prevCompletedMap[id]
+        );
 
-        const reward = previewTodayCheckinPoints(state, { allTasksDone, isUnitReview }, date);
+        // Must check at least 1 task today to check in
+        if (todayCheckedIds.length < 1) {
+          return {
+            ok: false,
+            pointsAwarded: 0,
+            enteredUnitReview: null,
+            message: "请至少勾选 1 项任务后再完成打卡",
+          };
+        }
+
+        const allTasksDone =
+          tasks.length > 0 &&
+          tasks.every((t) => !!prevCompletedMap[t.id] || todayCheckedIds.includes(t.id));
+        const overLessonDayCap =
+          isLearn && countPriorLessonStudyDays(state, plan.lessonId, date) >= MAX_LESSON_POINTS_DAYS;
+
+        const reward = previewTodayCheckinPoints(
+          state,
+          {
+            todayCheckedCount: todayCheckedIds.length,
+            allTasksDone,
+            isUnitReview,
+            overLessonDayCap,
+          },
+          date
+        );
         const newBalance = state.points + reward.total;
 
-        const reasonParts = [`第 ${reward.nextStreak} 天主线连击打卡`];
-        if (reward.fullTaskBonus > 0) reasonParts.push("五维全满 +5");
-        if (reward.unitBonus > 0) reasonParts.push("单元复盘通关 +15");
+        const ledgerAdds: PointsLedgerEntry[] = [];
+        if (reward.total > 0) {
+          const reasonParts = [`第 ${reward.nextStreak} 天主线连击打卡（今日 ${todayCheckedIds.length} 项）`];
+          if (reward.extraTaskBonus > 0) reasonParts.push(`加练 +${reward.extraTaskBonus}`);
+          if (reward.fullTaskBonus > 0) reasonParts.push(`全清 +${reward.fullTaskBonus}`);
+          if (reward.unitBonus > 0) reasonParts.push("单元复盘通关 +15");
+          ledgerAdds.push({
+            id: makeId("pts"),
+            date,
+            createdAt: new Date().toISOString(),
+            delta: reward.total,
+            balanceAfter: newBalance,
+            reason: reasonParts.join(" · "),
+            kind: isUnitReview ? "unit" : "checkin",
+          });
+        }
 
-        const ledgerEntry: PointsLedgerEntry = {
-          id: makeId("pts"),
-          date,
-          createdAt: new Date().toISOString(),
-          delta: reward.total,
-          balanceAfter: newBalance,
-          reason: reasonParts.join(" · "),
-          kind: isUnitReview ? "unit" : "checkin",
+        const prevLessonProg = state.lessons[plan.lessonId]
+          ? {
+              ...state.lessons[plan.lessonId],
+              completedTasks: { ...(state.lessons[plan.lessonId].completedTasks ?? {}) },
+            }
+          : undefined;
+        const preSnapshot: NonNullable<CheckinRecord["preCheckinSnapshot"]> = {
+          currentLesson: state.currentLesson,
+          dayPhase: state.dayPhase,
+          ...(prevLessonProg ? { lessonProgress: prevLessonProg } : {}),
+          completedUnitReviews: [...(state.completedUnitReviews ?? [])],
         };
 
-        const nextCheckins = {
-          ...state.checkins,
-          [date]: {
-            ...(state.checkins[date] ?? { date, taskIds: checkedTaskIds }),
-            taskIds: checkedTaskIds.length ? checkedTaskIds : tasks.map((t) => t.id),
-            completedAt: new Date().toISOString(),
-            isReviewDay: isUnitReview,
-            lessonId: plan.lessonId,
-            phase: plan.phase,
-            pointsAwarded: reward.total,
-          },
+        const baseRecord = {
+          ...(state.checkins[date] ?? { date, taskIds: todayCheckedIds }),
+          taskIds: todayCheckedIds,
+          completedAt: new Date().toISOString(),
+          isReviewDay: isUnitReview,
+          lessonId: plan.lessonId,
+          phase: plan.phase,
+          pointsAwarded: reward.total,
+          baseCheckinPoints: reward.base + reward.streakBonus,
+          overLessonDayCap,
+          preCheckinSnapshot: preSnapshot,
         };
 
         let enteredUnitReview: number | null = null;
@@ -616,26 +894,40 @@ export const useN2Store = create<N2Store>()(
             nextLessons[nextLesson] = { id: nextLesson, status: "in_progress" };
           }
           set({
-            checkins: nextCheckins,
+            checkins: { ...state.checkins, [date]: baseRecord },
             completedUnitReviews: completedUnits,
             lessons: nextLessons,
             currentLesson: Math.min(TOTAL_LESSONS, nextLesson),
             dayPhase: "Day A",
             points: newBalance,
-            pointsLedger: [ledgerEntry, ...state.pointsLedger].slice(0, 80),
-            lastPointsGain: { amount: reward.total, stamp: Date.now() },
+            pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+            lastPointsGain:
+              reward.total > 0 ? { amount: reward.total, stamp: Date.now() } : state.lastPointsGain,
           });
-          return { pointsAwarded: reward.total, enteredUnitReview: null };
+          return {
+            ok: true,
+            pointsAwarded: reward.total,
+            enteredUnitReview: null,
+            lessonCompleted: false,
+            overLessonDayCap: false,
+          };
         }
 
-        if (plan.type !== "learn") {
+        if (!isLearn) {
           set({
-            checkins: nextCheckins,
+            checkins: { ...state.checkins, [date]: baseRecord },
             points: newBalance,
-            pointsLedger: [ledgerEntry, ...state.pointsLedger].slice(0, 80),
-            lastPointsGain: { amount: reward.total, stamp: Date.now() },
+            pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+            lastPointsGain:
+              reward.total > 0 ? { amount: reward.total, stamp: Date.now() } : state.lastPointsGain,
           });
-          return { pointsAwarded: reward.total, enteredUnitReview: null };
+          return {
+            ok: true,
+            pointsAwarded: reward.total,
+            enteredUnitReview: null,
+            lessonCompleted: false,
+            overLessonDayCap: false,
+          };
         }
 
         const lessonId = plan.lessonId;
@@ -647,36 +939,34 @@ export const useN2Store = create<N2Store>()(
         const nextLessons = { ...state.lessons };
         const curProg: LessonProgress = {
           ...(nextLessons[lessonId] ?? { id: lessonId, status: "in_progress" }),
+          completedTasks: { ...(nextLessons[lessonId]?.completedTasks ?? {}) },
         };
+        for (const tid of todayCheckedIds) {
+          curProg.completedTasks![tid] = date;
+        }
+        if (!curProg.dayADoneAt && (phase === "Day A" || phaseTotal === 1)) {
+          curProg.dayADoneAt = date;
+        }
 
         let nextCards = state.reviewCards;
-        if (phase === "Day A" || phaseTotal === 1) {
-          curProg.dayADoneAt = date;
-          if (!nextCards.some((c) => c.lessonId === lessonId && !c.archived)) {
-            nextCards = [
-              ...nextCards,
-              createReviewCard(lessonId, date, getLessonWordCount(state, lessonId)),
-            ];
-          }
+        if (!nextCards.some((c) => c.lessonId === lessonId && !c.archived)) {
+          const newCard = createReviewCard(lessonId, date, getLessonWordCount(state, lessonId));
+          preSnapshot.createdReviewCardId = newCard.id;
+          nextCards = [...nextCards, newCard];
         }
 
-        const isLastDayOfLesson = phaseIdx >= phases.length - 1;
-        if (isLastDayOfLesson) {
-          curProg.dayBDoneAt = date;
-          curProg.status = "completed";
-          curProg.stars = Math.min(
-            5,
-            Math.max(1, Math.round((checkedTaskIds.length / Math.max(1, tasks.length)) * 5))
-          );
-        } else if (curProg.status !== "completed") {
-          curProg.status = "in_progress";
-        }
-        nextLessons[lessonId] = curProg;
-
+        // Strict 5-item completion rule:
+        // Only completing all 5 dimensions advances tomorrow to the next lesson (or Unit Review);
+        // otherwise, even on the scheduled last day, tomorrow stays on this incomplete lesson!
+        const lessonCompleted = allTasksDone;
         let nextCurrentLesson = state.currentLesson;
         let nextDayPhase: DayPhase = state.dayPhase;
 
-        if (isLastDayOfLesson) {
+        if (lessonCompleted) {
+          curProg.dayBDoneAt = date;
+          curProg.status = "completed";
+          curProg.stars = 5;
+
           const alreadyDoneUnit = (state.completedUnitReviews ?? []).includes(lessonId);
           if (state.unitReviewEnabled && isUnitEndLesson(lessonId) && !alreadyDoneUnit) {
             nextCurrentLesson = lessonId;
@@ -690,21 +980,108 @@ export const useN2Store = create<N2Store>()(
             }
           }
         } else {
+          curProg.status = "in_progress";
+          delete curProg.dayBDoneAt;
+          nextCurrentLesson = lessonId;
           nextDayPhase = phases[Math.min(phaseIdx + 1, phases.length - 1)];
         }
+        nextLessons[lessonId] = curProg;
 
         set({
-          checkins: nextCheckins,
+          checkins: { ...state.checkins, [date]: baseRecord },
           lessons: nextLessons,
           reviewCards: nextCards,
           currentLesson: nextCurrentLesson,
           dayPhase: nextDayPhase,
           points: newBalance,
-          pointsLedger: [ledgerEntry, ...state.pointsLedger].slice(0, 80),
-          lastPointsGain: { amount: reward.total, stamp: Date.now() },
+          pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+          lastPointsGain:
+            reward.total > 0 ? { amount: reward.total, stamp: Date.now() } : state.lastPointsGain,
         });
 
-        return { pointsAwarded: reward.total, enteredUnitReview };
+        return {
+          ok: true,
+          pointsAwarded: reward.total,
+          enteredUnitReview,
+          lessonCompleted,
+          overLessonDayCap,
+        };
+      },
+
+      undoCheckIn: (date = todayStr(), options = {}) => {
+        const state = get();
+        const rec = state.checkins[date];
+        if (!rec?.completedAt) {
+          return { ok: false, pointsRefunded: 0 };
+        }
+
+        const refund = Math.min(state.points, Math.max(0, rec.pointsAwarded ?? 0));
+        const nextBalance = Math.max(0, state.points - refund);
+        const snap = rec.preCheckinSnapshot;
+
+        const nextLessons = { ...state.lessons };
+        const targetLessonId = rec.lessonId ?? snap?.currentLesson;
+        if (targetLessonId) {
+          if (snap?.lessonProgress) {
+            nextLessons[targetLessonId] = {
+              ...snap.lessonProgress,
+              completedTasks: { ...(snap.lessonProgress.completedTasks ?? {}) },
+            };
+          } else if (nextLessons[targetLessonId]) {
+            const cur = nextLessons[targetLessonId];
+            const cleanedTasks: Record<string, string> = {};
+            for (const [tid, d] of Object.entries(cur.completedTasks ?? {})) {
+              if (d !== date) cleanedTasks[tid] = d;
+            }
+            nextLessons[targetLessonId] = {
+              ...cur,
+              status: "in_progress",
+              completedTasks: cleanedTasks,
+            };
+            delete nextLessons[targetLessonId].dayBDoneAt;
+          }
+        }
+
+        let nextCards = state.reviewCards;
+        if (snap?.createdReviewCardId) {
+          nextCards = nextCards.filter((c) => c.id !== snap.createdReviewCardId);
+        }
+
+        const nextRec = { ...rec };
+        delete nextRec.completedAt;
+        delete nextRec.pointsAwarded;
+        delete nextRec.baseCheckinPoints;
+        delete nextRec.overLessonDayCap;
+        delete nextRec.preCheckinSnapshot;
+        if (options.clearTodayTasks) {
+          nextRec.taskIds = [];
+        }
+
+        const ledgerAdds: PointsLedgerEntry[] = [];
+        if (refund > 0) {
+          ledgerAdds.push({
+            id: makeId("pts"),
+            date,
+            createdAt: new Date().toISOString(),
+            delta: -refund,
+            balanceAfter: nextBalance,
+            reason: "撤销今日主线打卡（退回积分）",
+            kind: rec.isReviewDay ? "unit" : "checkin",
+          });
+        }
+
+        set({
+          checkins: { ...state.checkins, [date]: nextRec },
+          lessons: nextLessons,
+          reviewCards: nextCards,
+          currentLesson: snap?.currentLesson ?? state.currentLesson,
+          dayPhase: snap?.dayPhase ?? state.dayPhase,
+          completedUnitReviews: snap?.completedUnitReviews ?? state.completedUnitReviews,
+          points: nextBalance,
+          pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+        });
+
+        return { ok: true, pointsRefunded: refund };
       },
 
       reviewFeedback: (lessonId, rating) =>

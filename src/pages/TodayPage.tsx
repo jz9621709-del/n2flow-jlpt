@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Undo2,
 } from "lucide-react";
 import type { MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
@@ -33,10 +34,14 @@ import {
 } from "../engine/dates";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  FULL_TASK_BONUS,
+  MAX_LESSON_POINTS_DAYS,
   MOJITEST_COMBO_BONUS,
   MOJITEST_NEW_POINTS,
   MOJITEST_REVIEW_POINTS,
+  PER_EXTRA_TASK_BONUS,
   calcStreak,
+  countPriorLessonStudyDays,
   getWeeklyRestDate,
   previewTodayCheckinPoints,
 } from "../engine/points";
@@ -46,6 +51,7 @@ import {
   getLessonDays,
   getLessonWordCount,
   getOverallProgress,
+  getPrevCompletedTaskMap,
   getTasksForDay,
   getTodayPlan,
   getTomorrowPlan,
@@ -114,10 +120,27 @@ export function TodayPage({
   const checkinRec = state.checkins[today];
   const checkedIds = checkinRec?.taskIds ?? [];
   const todayDone = !!checkinRec?.completedAt;
-  const doneTaskCount = todayDone
-    ? tasks.length
-    : tasks.filter((t) => checkedIds.includes(t.id)).length;
+  const isLearnDay = todayPlan.type === "learn";
+  const prevCompletedMap = useMemo(
+    () => (isLearnDay ? getPrevCompletedTaskMap(state, todayPlan.lessonId, today) : {}),
+    [isLearnDay, state, todayPlan.lessonId, today]
+  );
+  const validTaskIds = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
+  const todayCheckedIds = useMemo(
+    () => checkedIds.filter((id) => validTaskIds.has(id) && !prevCompletedMap[id]),
+    [checkedIds, validTaskIds, prevCompletedMap]
+  );
+  const remainingTasks = useMemo(
+    () => tasks.filter((t) => !prevCompletedMap[t.id]),
+    [tasks, prevCompletedMap]
+  );
+  const prevCompletedCount = tasks.length - remainingTasks.length;
+  const doneTaskCount = prevCompletedCount + todayCheckedIds.length;
   const allTasksDone = tasks.length > 0 && doneTaskCount === tasks.length;
+  const priorLessonDays = isLearnDay ? countPriorLessonStudyDays(state, todayPlan.lessonId, today) : 0;
+  const overLessonDayCap =
+    isLearnDay &&
+    (todayDone ? !!checkinRec?.overLessonDayCap : priorLessonDays >= MAX_LESSON_POINTS_DAYS);
 
   const mojiReviewDone = !!checkinRec?.mojitestReviewDone;
   const mojiNewDone = !!checkinRec?.mojitestNewDone;
@@ -127,10 +150,15 @@ export function TodayPage({
     () =>
       previewTodayCheckinPoints(
         state,
-        { allTasksDone, isUnitReview: todayPlan.type === "unit-review" },
+        {
+          todayCheckedCount: todayCheckedIds.length,
+          allTasksDone,
+          isUnitReview: todayPlan.type === "unit-review",
+          overLessonDayCap,
+        },
         today
       ),
-    [state, allTasksDone, todayPlan.type, today]
+    [state, todayCheckedIds.length, allTasksDone, todayPlan.type, overLessonDayCap, today]
   );
 
   const weeklyRestDate = getWeeklyRestDate(state, today);
@@ -149,16 +177,38 @@ export function TodayPage({
   ];
 
   const handleCheckIn = (e: React.MouseEvent<HTMLButtonElement>) => {
-    burstFromEvent(e, { tone: "prism", count: 22, spread: 96 });
     const res = state.checkIn(today);
-    if (res.enteredUnitReview) {
+    if (!res.ok) {
+      state.toast(res.message ?? "请至少勾选 1 项任务后再完成打卡", "warn");
+      return;
+    }
+    burstFromEvent(e, { tone: "prism", count: 22, spread: 96 });
+    if (res.overLessonDayCap) {
+      state.toast("今日已打卡（本课超3天仅保连击 · +0 PTS）", "info");
+    } else if (res.enteredUnitReview) {
       state.toast(
         `主线打卡完成 +${res.pointsAwarded} PTS！明日进入「${formatUnitLabel(res.enteredUnitReview)}」单元复盘日`,
+        "ok"
+      );
+    } else if (res.lessonCompleted) {
+      state.toast(
+        `本课全清并打卡 +${res.pointsAwarded} PTS！明日开启下一课`,
         "ok"
       );
     } else if (res.pointsAwarded > 0) {
       state.toast(`今日主线打卡完成！获得 +${res.pointsAwarded} PTS`, "ok");
     }
+  };
+
+  const handleUndoCheckIn = () => {
+    const res = state.undoCheckIn(today, { clearTodayTasks: false });
+    if (!res.ok) return;
+    state.toast(
+      res.pointsRefunded > 0
+        ? `已撤销今日主线打卡 · 退回 -${res.pointsRefunded} PTS`
+        : "已撤销今日主线打卡",
+      "info"
+    );
   };
 
   const handleMojitestToggle = (
@@ -456,7 +506,7 @@ export function TodayPage({
               </p>
               <div className="mt-1 flex items-baseline gap-0.5 font-mono tnum">
                 <span className="text-[19px] font-extrabold leading-none text-swiss-red">
-                  +{rewardPreview.total}
+                  +{todayDone ? checkinRec?.pointsAwarded ?? rewardPreview.total : rewardPreview.total}
                 </span>
                 <span className="text-[10px] font-bold text-swiss-ink3">P</span>
               </div>
@@ -613,6 +663,7 @@ export function TodayPage({
                         {todayPlan.phaseIndex + 1}/{todayPlan.phaseTotal}
                       </span>
                       {todayDone && <SwissTag tone="emerald">已打卡</SwissTag>}
+                      {overLessonDayCap && <SwissTag tone="amber">超3天 · 0P</SwissTag>}
                     </div>
 
                     <h3 className="mt-2.5 text-[21px] font-bold leading-[1.24] tracking-[-0.03em] text-swiss-ink">
@@ -647,18 +698,28 @@ export function TodayPage({
                 )}
 
                 {todayDone && (
-                  <div className="mt-4 flex items-center justify-between rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2.5 text-[11.5px]">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2.5 text-[11.5px]">
                     <span className="flex items-center gap-1.5 font-semibold text-swiss-emerald">
                       <CheckCircle2 size={14} /> 已打卡 +{checkinRec?.pointsAwarded ?? 0} PTS
                     </span>
-                    <span className="flex items-center gap-1 font-mono text-[11px] text-swiss-ink2">
-                      明日 <ArrowRight size={11} />{" "}
-                      {tomorrowPlan.type === "unit-review"
-                        ? `第${tomorrowPlan.unitIndex}单元复盘`
-                        : tomorrowPlan.type === "rest"
-                        ? "休息日"
-                        : `L${tomorrowPlan.lessonId} ${tomorrowPlan.phaseLabel}`}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="flex items-center gap-1 font-mono text-[11px] text-swiss-ink2">
+                        明日 <ArrowRight size={11} />{" "}
+                        {tomorrowPlan.type === "unit-review"
+                          ? `第${tomorrowPlan.unitIndex}单元复盘`
+                          : tomorrowPlan.type === "rest"
+                          ? "休息日"
+                          : `L${tomorrowPlan.lessonId} ${tomorrowPlan.phaseLabel}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleUndoCheckIn}
+                        className="inline-flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-0.5 text-[10.5px] font-bold text-swiss-ink2 shadow-sm transition hover:bg-white hover:text-swiss-red"
+                      >
+                        <Undo2 size={10} />
+                        撤销
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -699,49 +760,95 @@ export function TodayPage({
         {!isRestDay && (
           <div className="mt-3.5">
             <div className="mb-2 flex items-center justify-between px-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[10px] font-bold tracking-[0.12em] text-swiss-ink3">
                   五维任务
                 </span>
-                {!todayDone && <SwissTag tone="red">全满 +5P</SwissTag>}
+                {overLessonDayCap ? (
+                  <SwissTag tone="amber">超3天 · 仅保连击 (+0P)</SwissTag>
+                ) : (
+                  <SwissTag tone="red">
+                    每多1项 +{PER_EXTRA_TASK_BONUS}P · 全清 +{FULL_TASK_BONUS}P
+                  </SwissTag>
+                )}
               </div>
-              {!todayDone && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    if (!allTasksDone) {
-                      burstFromEvent(e, { tone: "prism", count: 14, spread: 64 });
-                    }
-                    tasks.forEach((t) => state.setTaskDone(today, t.id, !allTasksDone));
-                  }}
-                  className="text-[11px] font-semibold text-swiss-ink2 transition hover:text-swiss-red"
-                >
-                  {allTasksDone ? "取消全选" : "一键全选"}
-                </button>
-              )}
+              {!todayDone && remainingTasks.length > 0 && (() => {
+                const allRemDone = remainingTasks.every((t) => todayCheckedIds.includes(t.id));
+                return (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      if (!allRemDone) {
+                        burstFromEvent(e, { tone: "prism", count: 14, spread: 64 });
+                      }
+                      remainingTasks.forEach((t) => state.setTaskDone(today, t.id, !allRemDone));
+                    }}
+                    className="text-[11px] font-semibold text-swiss-ink2 transition hover:text-swiss-red"
+                  >
+                    {allRemDone ? "取消全选" : "一键全选"}
+                  </button>
+                );
+              })()}
             </div>
 
             <LiquidCard>
               <div className="divide-y divide-swiss-line">
                 {tasks.map((task, idx) => {
-                  const checked = todayDone || checkedIds.includes(task.id);
+                  const prevDoneDate = isLearnDay ? prevCompletedMap[task.id] : undefined;
+                  const checkedToday = todayCheckedIds.includes(task.id);
+                  const checked = !!prevDoneDate || checkedToday;
+
                   return (
                     <button
                       key={task.id}
                       type="button"
+                      disabled={!!prevDoneDate}
                       onClick={(e) => {
-                        if (!checked) {
-                          burstFromEvent(e, { tone: "red", count: 9, spread: 44 });
+                        const res = state.toggleTask(task.id);
+                        if (!todayDone) {
+                          if (res.checked) {
+                            burstFromEvent(e, { tone: "red", count: 9, spread: 44 });
+                          }
+                          return;
                         }
-                        state.toggleTask(task.id);
+                        if (res.checkinUndone) {
+                          state.toast(
+                            `已取消最后一项任务，今日打卡已撤销${
+                              res.pointsDelta < 0 ? ` · 退回 ${res.pointsDelta} PTS` : ""
+                            }`,
+                            "info"
+                          );
+                        } else if (res.pointsDelta > 0) {
+                          burstFromEvent(e, {
+                            tone: res.lessonCompleted ? "prism" : "emerald",
+                            count: res.lessonCompleted ? 18 : 10,
+                            spread: res.lessonCompleted ? 78 : 50,
+                          });
+                          state.toast(
+                            res.lessonCompleted
+                              ? `本课全清！+${res.pointsDelta} PTS，明日进入下一课`
+                              : `追加完成「${task.title}」· +${res.pointsDelta} PTS`,
+                            "ok"
+                          );
+                        } else if (res.pointsDelta < 0) {
+                          state.toast(
+                            `已取消「${task.title}」· 退回 ${res.pointsDelta} PTS`,
+                            "info"
+                          );
+                        } else if (res.lessonCompleted) {
+                          state.toast("本课已全清（超3天仅保连击）· 明日进入下一课", "ok");
+                        }
                       }}
-                      disabled={todayDone}
                       className={`swiss-row-interactive group flex w-full items-start gap-3.5 px-4 py-3.5 text-left ${
-                        checked ? "bg-white/30" : ""
+                        prevDoneDate
+                          ? "cursor-default bg-swiss-emeraldSoft/35"
+                          : checked
+                          ? "bg-white/30"
+                          : ""
                       }`}
                     >
                       <div className="pt-0.5">
-                        <SwissCheckbox checked={checked} tone="red" />
+                        <SwissCheckbox checked={checked} tone={prevDoneDate ? "emerald" : "red"} />
                       </div>
 
                       <div className="min-w-0 flex-1">
@@ -758,9 +865,18 @@ export function TodayPage({
                               {task.title}
                             </span>
                           </div>
-                          <span className="shrink-0 rounded-full bg-swiss-ink/[0.05] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-swiss-ink3">
-                            {task.dimLabel}
-                          </span>
+                          {prevDoneDate ? (
+                            <span className="shrink-0 rounded-full bg-swiss-emeraldSoft px-2 py-0.5 font-mono text-[9.5px] font-semibold text-swiss-emerald">
+                              已于 {formatShortDate(prevDoneDate)} 完成
+                            </span>
+                          ) : (
+                            <span className="shrink-0 rounded-full bg-swiss-ink/[0.05] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-swiss-ink3">
+                              {task.dimLabel}
+                              {!overLessonDayCap && !checked && todayCheckedIds.length >= 1
+                                ? ` +${PER_EXTRA_TASK_BONUS}P`
+                                : ""}
+                            </span>
+                          )}
                         </div>
                         <p
                           className={`mt-1 text-[12px] leading-relaxed transition-opacity ${
@@ -931,13 +1047,26 @@ export function TodayPage({
           {/* Action Footer */}
           <div className="border-t border-swiss-line bg-white/45 p-4">
             {grammarFocus.browsedToday ? (
-              <div className="flex items-center justify-between rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2.5 text-[12px] font-semibold text-swiss-emerald">
+              <div className="flex items-center justify-between gap-2 rounded-[16px] bg-swiss-emeraldSoft px-3.5 py-2 text-[12px] font-semibold text-swiss-emerald">
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 size={14} /> 今日语法已掌握
+                  <CheckCircle2 size={14} /> 今日语法已掌握 (+{DAILY_GRAMMAR_BROWSE_POINTS} PTS)
                 </span>
-                <span className="font-mono text-[11px]">
-                  +{DAILY_GRAMMAR_BROWSE_POINTS} PTS
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = state.undoDailyGrammarBrowse(today);
+                    if (res.ok) {
+                      state.toast(
+                        `已取消今日语法浏览 · 退回 -${res.pointsRefunded} PTS`,
+                        "info"
+                      );
+                    }
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-swiss-ink2 shadow-sm transition hover:bg-white hover:text-swiss-red"
+                >
+                  <Undo2 size={11} />
+                  取消勾选
+                </button>
               </div>
             ) : (
               <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1028,14 +1157,25 @@ export function TodayPage({
                 </button>
 
                 {todayDone ? (
-                  <button
-                    type="button"
-                    onClick={onOpenPoints}
-                    className="swiss-press flex flex-1 items-center justify-center gap-2 rounded-[18px] bg-gradient-to-r from-emerald-500 to-swiss-emerald py-2.5 text-[13px] font-bold text-white shadow-sm"
-                  >
-                    <CheckCircle2 size={15} />
-                    今日已打卡 · {state.points} PTS
-                  </button>
+                  <div className="flex flex-1 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={onOpenPoints}
+                      className="swiss-press flex flex-1 items-center justify-center gap-1.5 rounded-[18px] bg-gradient-to-r from-emerald-500 to-swiss-emerald py-2.5 text-[12.5px] font-bold text-white shadow-sm"
+                    >
+                      <CheckCircle2 size={15} />
+                      已打卡 · {state.points} PTS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleUndoCheckIn}
+                      className="swiss-btn-ghost flex shrink-0 items-center gap-1 !rounded-[18px] px-3 py-2.5 text-[11.5px] font-bold text-swiss-ink2 hover:text-swiss-red"
+                      title="撤销今日打卡并退回积分"
+                    >
+                      <Undo2 size={13} />
+                      撤销
+                    </button>
+                  </div>
                 ) : isRestDay ? (
                   <button
                     type="button"
@@ -1053,13 +1193,21 @@ export function TodayPage({
                   <button
                     type="button"
                     onClick={handleCheckIn}
-                    className="swiss-btn-primary flex flex-1 items-center justify-center gap-2 py-2.5 text-[13px] font-bold"
+                    className={`flex flex-1 items-center justify-center gap-2 py-2.5 text-[13px] font-bold ${
+                      todayCheckedIds.length === 0
+                        ? "rounded-[18px] bg-swiss-subtle text-swiss-ink3"
+                        : "swiss-btn-primary"
+                    }`}
                   >
                     <Sparkles size={14} />
                     <span className="tnum">
-                      {allTasksDone
-                        ? `完成今日主线打卡 (+${rewardPreview.total} PTS)`
-                        : `主线打卡 (${doneTaskCount}/${tasks.length} · +${rewardPreview.total} PTS)`}
+                      {todayCheckedIds.length === 0
+                        ? "请先勾选至少 1 项任务再打卡"
+                        : overLessonDayCap
+                        ? `完成打卡 (超3天仅保连击 · +0 PTS)`
+                        : isLearnDay && allTasksDone
+                        ? `本课全清并打卡 (+${rewardPreview.total} PTS)`
+                        : `主线打卡 (今日 ${todayCheckedIds.length} 项 · +${rewardPreview.total} PTS)`}
                     </span>
                   </button>
                 )}
@@ -1145,19 +1293,20 @@ export function TodayPage({
         <div className="divide-y divide-swiss-line overflow-hidden rounded-[22px] border border-white/90 bg-white/80 text-[12.5px] leading-relaxed text-swiss-ink2">
           <div className="p-4">
             <p className="font-mono text-[10.5px] font-bold text-swiss-cobalt">
-              01 · MOJITEST 每日双轨（最高 +15 PTS）
+              01 · 五维主线递进积分 & 3 天上限
             </p>
             <p className="mt-1">
-              复习 +6 PTS、新学 +6 PTS，两项均完成额外触发双修奖励 +3 PTS。
+              每日至少勾选 1 项五维任务才可打卡；同一课每项仅需勾选 1 次，每多选 1 项额外{" "}
+              <b className="font-mono text-swiss-ink">+2P</b>、5 项全清额外{" "}
+              <b className="font-mono text-swiss-ink">+3P</b> 并直接开启下一课；若未勾选完 5 项次日继续本课，单课超过 3 天后打卡仅保连击不断（+0P）。
             </p>
           </div>
           <div className="p-4">
-            <p className="font-mono text-[10.5px] font-bold text-swiss-red">
-              02 · 艾宾浩斯每日单课语法（+4 PTS）
+            <p className="font-mono text-[10.5px] font-bold text-swiss-cobalt">
+              02 · MOJITEST 与每日单课语法（均可撤回退分）
             </p>
             <p className="mt-1">
-              按 <b className="font-mono text-swiss-ink">D1 → D2 → D4 → D7 → D15</b>{" "}
-              曲线每日仅直呈 1 课语法，避免积压；点击「已掌握」推进周期，「明日再推」自动强化。
+              MOJi 复习 +6P、新学 +6P、双修 +3P；艾宾浩斯每日单课语法 +4P。主线打卡、任务勾选、MOJi 与语法均支持撤回并自动退回对应积分。
             </p>
           </div>
           <div className="p-4">
@@ -1165,7 +1314,7 @@ export function TodayPage({
               03 · 每 4 课单元复盘日（+15 PTS）
             </p>
             <p className="mt-1">
-              学完第 4、8、12、16…80 课打卡后，次日自动触发单元综合复盘，遇休息日顺延不丢失。
+              学完第 4、8、12、16…80 课 5 项全部完成打卡后，次日自动触发单元综合复盘，遇休息日顺延不丢失。
             </p>
           </div>
         </div>

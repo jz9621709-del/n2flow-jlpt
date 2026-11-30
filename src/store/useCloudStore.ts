@@ -5,6 +5,7 @@ import {
   computeSnapshotDigest,
   decodeCloudConfigHash,
   fetchCloudState,
+  getDeviceId,
   loadCloudConfig,
   loadCloudMeta,
   pushCloudState,
@@ -34,6 +35,11 @@ let started = false;
 let inFlightPull: Promise<boolean> | null = null;
 let inFlightPush: Promise<boolean> | null = null;
 
+// Monotonic local mutation tracking to guarantee cloud NEVER overwrites active local edits
+let localMutationSeq = 0;
+let lastLocalMutationMs = 0;
+let pendingPush = false;
+
 export const useCloudStore = create<CloudStoreState>((set, get) => ({
   config: loadCloudConfig(),
   status: "idle",
@@ -49,7 +55,10 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
     if (next.enabled) {
       // Reset local rev watermark when switching room/endpoint so we pull cleanly
       if (patch.roomKey || patch.endpoint) {
-        saveCloudMeta({ rev: 0, updatedAt: 0, hasLocalMutations: false });
+        localMutationSeq = 0;
+        lastLocalMutationMs = 0;
+        pendingPush = false;
+        saveCloudMeta({ rev: 0, updatedAt: 0, hasLocalMutations: false, localUpdatedAt: 0 });
         set({ rev: 0, hydrated: false });
       }
       void get().pullNow({ initial: true, silent: false });
@@ -67,6 +76,14 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
     }
     if (inFlightPull) return inFlightPull;
 
+    if (forceAdopt && pushTimer) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      pendingPush = false;
+    }
+
+    const capturedSeq = localMutationSeq;
+
     inFlightPull = (async () => {
       if (!silent || initial) set({ status: "pulling", error: null });
       const res = await fetchCloudState(cfg);
@@ -82,13 +99,26 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
 
       const meta = loadCloudMeta();
       const currentState = useN2Store.getState();
+      const localHasUnpushed =
+        localMutationSeq !== capturedSeq ||
+        meta.hasLocalMutations ||
+        pushTimer !== null ||
+        inFlightPush !== null ||
+        pendingPush;
 
       if (res.exists && res.state) {
-        const shouldAdopt =
-          forceAdopt ||
-          res.rev > meta.rev ||
-          (!meta.hasLocalMutations && res.rev >= 1) ||
-          (res.rev === meta.rev && res.updatedAt > meta.updatedAt);
+        // Active local progress ALWAYS takes priority unless user explicitly clicked "拉取最新" (forceAdopt)
+        if (!forceAdopt && localHasUnpushed) {
+          set({ hydrated: true });
+          await get().pushNow({ force: false, silent: true });
+          return true;
+        }
+
+        const myDeviceId = getDeviceId();
+        const isFromOtherDevice = !res.deviceId || res.deviceId !== myDeviceId;
+        const isFreshDevice = meta.rev === 0 && !meta.localUpdatedAt && res.rev >= 1;
+        const isStrictlyNewerFromOtherDevice = res.rev > meta.rev && isFromOtherDevice;
+        const shouldAdopt = forceAdopt || isFreshDevice || isStrictlyNewerFromOtherDevice;
 
         if (shouldAdopt) {
           isApplyingRemote = true;
@@ -96,10 +126,12 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
             useN2Store.getState().applyCloudSnapshot(res.state);
             const updatedState = useN2Store.getState();
             lastSyncedDigest = computeSnapshotDigest(updatedState);
+            pendingPush = false;
             saveCloudMeta({
               rev: res.rev,
               updatedAt: res.updatedAt || Date.now(),
               hasLocalMutations: false,
+              localUpdatedAt: meta.localUpdatedAt ?? 0,
             });
             set({
               rev: res.rev,
@@ -108,7 +140,7 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
               error: null,
               hydrated: true,
             });
-            if (!silent) {
+            if (!silent || (!initial && isStrictlyNewerFromOtherDevice)) {
               useN2Store.getState().toast("已从云端拉取最新学习进度", "ok");
             }
           } finally {
@@ -117,11 +149,13 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
           return true;
         }
 
-        // Local has unpushed edits ahead of server -> push them now!
-        if (meta.hasLocalMutations) {
-          set({ hydrated: true });
-          await get().pushNow({ force: false, silent: true });
-          return true;
+        // Own earlier push (e.g. keepalive) bumped server rev on same device: align rev watermark silently
+        if (res.rev > meta.rev && !isFromOtherDevice) {
+          saveCloudMeta({
+            ...meta,
+            rev: res.rev,
+            updatedAt: res.updatedAt || meta.updatedAt || Date.now(),
+          });
         }
 
         lastSyncedDigest = computeSnapshotDigest(currentState);
@@ -150,84 +184,100 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
     const { force = false, keepalive = false, silent = true } = options;
     const cfg = get().config;
     if (!cfg.enabled) return false;
-    if (!keepalive && inFlightPush) return inFlightPush;
+    if (!keepalive && inFlightPush) {
+      pendingPush = true;
+      return inFlightPush;
+    }
+
+    let shouldChain = false;
 
     const task = (async () => {
       if (!keepalive) set({ status: "pushing", error: null });
       const meta = loadCloudMeta();
+      const capturedSeq = localMutationSeq;
       const state = useN2Store.getState();
       const digest = computeSnapshotDigest(state);
-      const nextRev = meta.rev + 1;
 
-      const res = await pushCloudState(cfg, state, {
+      let finalRes = await pushCloudState(cfg, state, {
         baseRev: meta.rev,
-        nextRev,
+        nextRev: meta.rev + 1,
         force,
         keepalive,
       });
+      let finalSeq = capturedSeq;
+      let finalDigest = digest;
 
-      if (res.ok) {
-        lastSyncedDigest = digest;
+      // Local-first conflict resolution:
+      // If server rev moved ahead (409 stale), NEVER roll back active local progress!
+      // Rebase onto latest server rev and push the freshest local state once with force=true.
+      if (finalRes.stale) {
+        const latestSeq = localMutationSeq;
+        const latestState = useN2Store.getState();
+        const latestDigest = computeSnapshotDigest(latestState);
+        const serverRev = Math.max(meta.rev, finalRes.rev);
+        finalRes = await pushCloudState(cfg, latestState, {
+          baseRev: serverRev,
+          nextRev: serverRev + 1,
+          force: true,
+          keepalive,
+        });
+        finalSeq = latestSeq;
+        finalDigest = latestDigest;
+      }
+
+      if (finalRes.ok) {
+        lastSyncedDigest = finalDigest;
+        const stillDirty = localMutationSeq !== finalSeq || pendingPush;
+        pendingPush = false;
+        shouldChain = stillDirty && !keepalive;
         saveCloudMeta({
-          rev: res.rev,
-          updatedAt: res.updatedAt,
-          hasLocalMutations: false,
+          rev: finalRes.rev,
+          updatedAt: finalRes.updatedAt,
+          hasLocalMutations: stillDirty,
+          localUpdatedAt: loadCloudMeta().localUpdatedAt ?? meta.localUpdatedAt ?? 0,
         });
         set({
-          rev: res.rev,
-          lastSyncedAt: res.updatedAt,
-          status: "synced",
+          rev: finalRes.rev,
+          lastSyncedAt: finalRes.updatedAt,
+          status: stillDirty ? "pushing" : "synced",
           error: null,
         });
-        if (!silent) {
-          useN2Store.getState().toast("当前进度已强制保存到云端", "ok");
+        if (!silent && !stillDirty) {
+          useN2Store.getState().toast("当前进度已保存到云端", "ok");
         }
         return true;
       }
 
-      // Server had a newer revision from another device -> adopt latest automatically!
-      if (res.stale && res.serverState) {
-        isApplyingRemote = true;
-        try {
-          useN2Store.getState().applyCloudSnapshot(res.serverState);
-          lastSyncedDigest = computeSnapshotDigest(useN2Store.getState());
-          saveCloudMeta({
-            rev: res.rev,
-            updatedAt: res.updatedAt || Date.now(),
-            hasLocalMutations: false,
-          });
-          set({
-            rev: res.rev,
-            lastSyncedAt: res.updatedAt || Date.now(),
-            status: "synced",
-            error: null,
-          });
-          useN2Store.getState().toast("检测到另一台设备更新了进度，已自动同步最新数据", "info");
-        } finally {
-          isApplyingRemote = false;
-        }
-        return true;
-      }
-
+      const latestMeta = loadCloudMeta();
+      saveCloudMeta({
+        ...latestMeta,
+        hasLocalMutations: true,
+      });
       set({
         status: navigator.onLine ? "error" : "offline",
-        error: res.error ?? "云端保存失败",
+        error: finalRes.error ?? "云端保存失败",
       });
       return false;
     })();
 
     if (!keepalive) {
-      inFlightPush = task.finally(() => {
-        inFlightPush = null;
+      const tracked = task.finally(() => {
+        if (inFlightPush === tracked) {
+          inFlightPush = null;
+        }
+        if (shouldChain) {
+          void get().pushNow({ force: false, silent: true });
+        }
       });
-      return inFlightPush;
+      inFlightPush = tracked;
+      return tracked;
     }
     return task;
   },
 
   syncNow: async () => {
     const meta = loadCloudMeta();
-    if (meta.hasLocalMutations) {
+    if (meta.hasLocalMutations || pendingPush || pushTimer !== null) {
       await get().pushNow({ force: false, silent: false });
     } else {
       await get().pullNow({ initial: false, silent: false });
@@ -235,7 +285,7 @@ export const useCloudStore = create<CloudStoreState>((set, get) => ({
   },
 }));
 
-/** Starts background pull-on-load, auto-save on every edit, and cross-device live refresh */
+/** Starts background pull-on-load, local-first auto-save on every edit, and safe focus sync */
 export function initCloudSyncLifecycle(): () => void {
   if (typeof window === "undefined" || started) return () => {};
   started = true;
@@ -252,20 +302,32 @@ export function initCloudSyncLifecycle(): () => void {
 
   lastSyncedDigest = computeSnapshotDigest(useN2Store.getState());
 
-  // 1. Initial pull BEFORE enabling auto-push
+  // 1. Initial pull on startup (local edits made while pulling automatically win!)
   void useCloudStore.getState().pullNow({ initial: true, silent: true });
 
-  // 2. Auto-save on ANY persisted state mutation (debounced 600ms)
+  // 2. Auto-save on ANY persisted state mutation (always mark dirty immediately, even pre-hydration)
   const unsubStore = useN2Store.subscribe((nextState) => {
     if (isApplyingRemote) return;
-    const cloud = useCloudStore.getState();
-    if (!cloud.config.enabled || !cloud.hydrated) return;
-
     const digest = computeSnapshotDigest(nextState);
     if (digest === lastSyncedDigest) return;
 
+    localMutationSeq += 1;
+    lastLocalMutationMs = Date.now();
     const meta = loadCloudMeta();
-    saveCloudMeta({ ...meta, hasLocalMutations: true });
+    saveCloudMeta({
+      ...meta,
+      hasLocalMutations: true,
+      localUpdatedAt: lastLocalMutationMs,
+    });
+
+    const cloud = useCloudStore.getState();
+    if (!cloud.config.enabled) return;
+
+    if (!cloud.hydrated) {
+      pendingPush = true;
+      useCloudStore.setState({ status: "pushing" });
+      return;
+    }
 
     if (pushTimer) clearTimeout(pushTimer);
     useCloudStore.setState({ status: "pushing" });
@@ -275,13 +337,13 @@ export function initCloudSyncLifecycle(): () => void {
     }, 600);
   });
 
-  // 3. Re-pull when returning to tab / focusing window / network reconnect
+  // 3. Flush local edits first; only pull from another device when genuinely idle
   const onFocusOrVisible = () => {
     if (document.visibilityState === "hidden") return;
     const meta = loadCloudMeta();
-    if (meta.hasLocalMutations) {
+    if (meta.hasLocalMutations || pushTimer !== null || inFlightPush !== null || pendingPush) {
       void useCloudStore.getState().pushNow({ force: false, silent: true });
-    } else {
+    } else if (Date.now() - lastLocalMutationMs > 5000) {
       void useCloudStore.getState().pullNow({ initial: false, silent: true });
     }
   };
@@ -299,13 +361,14 @@ export function initCloudSyncLifecycle(): () => void {
   document.addEventListener("visibilitychange", onFocusOrVisible);
   window.addEventListener("pagehide", onPageHide);
 
-  // 4. Periodic 15s heartbeat while visible so phone <-> PC stay live automatically
+  // 4. Periodic 15s check ONLY retries unpushed local mutations (never auto-overwrites active session!)
   const intervalId = setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    if (pushTimer || isApplyingRemote) return;
+    if (pushTimer || isApplyingRemote || inFlightPush) return;
     const meta = loadCloudMeta();
-    if (!meta.hasLocalMutations) {
-      void useCloudStore.getState().pullNow({ initial: false, silent: true });
+    if (meta.hasLocalMutations || pendingPush) {
+      pendingPush = false;
+      void useCloudStore.getState().pushNow({ force: false, silent: true });
     }
   }, 15_000);
 

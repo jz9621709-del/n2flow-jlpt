@@ -23,6 +23,7 @@ export interface CloudMeta {
   rev: number;
   updatedAt: number;
   hasLocalMutations: boolean;
+  localUpdatedAt?: number;
 }
 
 export function getDeviceId(): string {
@@ -66,7 +67,12 @@ export function saveCloudConfig(cfg: CloudConfig) {
 }
 
 export function loadCloudMeta(): CloudMeta {
-  const defaults: CloudMeta = { rev: 0, updatedAt: 0, hasLocalMutations: false };
+  const defaults: CloudMeta = {
+    rev: 0,
+    updatedAt: 0,
+    hasLocalMutations: false,
+    localUpdatedAt: 0,
+  };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(META_STORAGE_KEY);
@@ -76,6 +82,7 @@ export function loadCloudMeta(): CloudMeta {
       rev: typeof parsed.rev === "number" ? parsed.rev : 0,
       updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
       hasLocalMutations: !!parsed.hasLocalMutations,
+      localUpdatedAt: typeof parsed.localUpdatedAt === "number" ? parsed.localUpdatedAt : 0,
     };
   } catch {
     return defaults;
@@ -220,6 +227,7 @@ export interface PushResult {
   stale?: boolean;
   rev: number;
   updatedAt: number;
+  deviceId?: string;
   serverState?: Partial<PersistedN2State> | null;
   error?: string;
 }
@@ -262,6 +270,7 @@ export async function pushCloudState(
         stale: true,
         rev: typeof conflict.rev === "number" ? conflict.rev : options.baseRev,
         updatedAt: typeof conflict.updatedAt === "number" ? conflict.updatedAt : 0,
+        deviceId: typeof conflict.deviceId === "string" ? conflict.deviceId : undefined,
         serverState: conflict.state ?? null,
       };
     }

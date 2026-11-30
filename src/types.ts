@@ -39,6 +39,8 @@ export interface LessonProgress {
   dayADoneAt?: string;
   dayBDoneAt?: string;
   stars?: number;
+  /** Task IDs completed for this lesson paired with completion date (YYYY-MM-DD) */
+  completedTasks?: Record<string, string>;
 }
 
 export interface ReviewCard {
@@ -66,7 +68,16 @@ export interface CheckinRecord {
   phase?: DayPhase;
   backlogReviewed?: number[];
   pointsAwarded?: number;
+  baseCheckinPoints?: number;
+  overLessonDayCap?: boolean;
   isRecovered?: boolean;
+  preCheckinSnapshot?: {
+    currentLesson: number;
+    dayPhase: DayPhase;
+    lessonProgress?: LessonProgress;
+    completedUnitReviews: number[];
+    createdReviewCardId?: string;
+  };
   /** MOJiTest daily cross-study checkoffs */
   mojitestReviewDone?: boolean;
   mojitestNewDone?: boolean;
@@ -77,6 +88,8 @@ export interface CheckinRecord {
   grammarReviewedLessonId?: number;
   grammarReviewedStage?: string;
   grammarPointsAwarded?: boolean;
+  grammarPrevCardSnapshot?: ReviewCard | null;
+  grammarCreatedCardId?: string;
 }
 
 export interface CustomTask {

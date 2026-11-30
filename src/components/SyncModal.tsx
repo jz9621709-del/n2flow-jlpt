@@ -145,7 +145,7 @@ export function SyncModal({ open, onClose }: { open: boolean; onClose: () => voi
       onClose={onClose}
       index="CLOUD SYNC"
       title="跨端同步与进度校准"
-      subtitle="强一致云端存储 · 0.6s 自动同步 · 不上传私人 API Key"
+      subtitle="本地优先自动上传 · 绝不覆盖当前会话 · 不上传私人 API Key"
     >
       <SwissSegmented
         value={tab}

@@ -10,13 +10,17 @@ import {
 import { useN2Store } from "../store/useN2Store";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  FULL_TASK_BONUS,
+  MAX_LESSON_POINTS_DAYS,
   MOJITEST_COMBO_BONUS,
   MOJITEST_NEW_POINTS,
   MOJITEST_REVIEW_POINTS,
+  PER_EXTRA_TASK_BONUS,
   REDEEM_CATALOG,
   STREAK_TIERS,
   calcRedeemQuote,
   calcStreak,
+  countPriorLessonStudyDays,
   getNextTier,
   getTierForStreak,
   previewTodayCheckinPoints,
@@ -33,9 +37,16 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
   const today = todayStr();
   const streak = calcStreak(state, today);
   const todayPlan = getTodayPlan(state);
+  const overLessonDayCap =
+    todayPlan.type === "learn" &&
+    countPriorLessonStudyDays(state, todayPlan.lessonId, today) >= MAX_LESSON_POINTS_DAYS;
   const preview = previewTodayCheckinPoints(
     state,
-    { allTasksDone: true, isUnitReview: todayPlan.type === "unit-review" },
+    {
+      allTasksDone: true,
+      isUnitReview: todayPlan.type === "unit-review",
+      overLessonDayCap,
+    },
     today
   );
   const currentTier = getTierForStreak(Math.max(1, streak.current));
@@ -85,7 +96,11 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
               {streak.current} DAYS
             </div>
             <p className="mt-1.5 font-mono text-[10.5px] text-white/55">
-              {streak.todayDone ? "今日主线已入账" : `今日满打 +${preview.total}P`}
+              {streak.todayDone
+                ? "今日主线已入账"
+                : overLessonDayCap
+                ? "本课超3天 · 仅保连击 (+0P)"
+                : `今日满打 +${preview.total}P`}
             </p>
           </div>
         </div>
@@ -93,7 +108,11 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
         <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/12 border-t border-white/12 pt-3 font-mono text-[10.5px]">
           <div className="pr-2">
             <span className="text-white/50">主线</span>
-            <p className="mt-0.5 font-bold text-white">+{currentTier.total} (+5)</p>
+            <p className="mt-0.5 font-bold text-white">
+              {overLessonDayCap
+                ? "0P (超3天)"
+                : `+${currentTier.total} (+${PER_EXTRA_TASK_BONUS}×N/+${FULL_TASK_BONUS})`}
+            </p>
           </div>
           <div className="px-2">
             <span className="text-white/50">MOJI</span>

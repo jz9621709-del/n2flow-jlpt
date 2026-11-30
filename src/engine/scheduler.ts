@@ -490,137 +490,70 @@ export function getTasksForPhase(
     ];
   }
 
-  if (phase === "Day A") {
-    return [
-      {
-        id: "A1",
-        dim: "vocab",
-        dimLabel: "单词",
-        title: "新词背诵",
-        detail: w?.total
-          ? `${batchSummaryText(w)}：声调 · 自他动词分类 · 固定助词搭配`
-          : "背诵本课全部新词：声调 · 自他动词分类 · 固定助词搭配",
-      },
-      {
-        id: "A2",
-        dim: "grammar",
-        dimLabel: "语法",
-        title: "语法精学",
-        detail: lesson
-          ? `精学 ${lesson.grammar.length} 条语法并各造 2 句：${lesson.grammar[0]}`
-          : "精学本课核心语法并造句",
-      },
-      {
-        id: "A3",
-        dim: "text",
-        dimLabel: "课文",
-        title: "基本课文",
-        detail: "熟读基本课文 A/B/C/D，合上书看中文口译回日文",
-      },
-      {
-        id: "A4",
-        dim: "listening",
-        dimLabel: "听力",
-        title: "听力强化",
-        detail: w?.size
-          ? `盲听今天这 ${w.size} 个生词 + 基本课文录音 2 遍，只抓关键词与语调`
-          : "盲听生词 + 基本课文录音 2 遍，只抓关键词与语调",
-      },
-      {
-        id: "A5",
-        dim: "practice",
-        dimLabel: "练习",
-        title: "习题练习 I",
-        detail: "完成课后练习 I（基本句型替换），错题随手记",
-      },
-    ];
-  }
-
-  if (phase === "Day B") {
-    const unlockedVerbDrill = lessonId >= 14;
-    return [
-      {
-        id: "B1",
-        dim: "vocab",
-        dimLabel: "单词",
-        title: "新词巩固",
-        detail: w?.total
-          ? `${batchSummaryText(w)} · 先回炉上一批，再看中文说日文抽查`
-          : "重点词的词性变形与助词搭配抽查（看中文说日文）",
-      },
-      {
-        id: "B2",
-        dim: "grammar",
-        dimLabel: "语法",
-        title: "语法辨析",
-        detail: unlockedVerbDrill
-          ? "易混助词对比 + 5 分钟动词变形快问快答（已解锁）"
-          : "易混助词对比（动词变形快问快答将在第 14 课后解锁）",
-      },
-      {
-        id: "B3",
-        dim: "text",
-        dimLabel: "课文",
-        title: "应用课文",
-        detail: "精读应用课文，背诵 2～3 句高频地道表达",
-      },
-      {
-        id: "B4",
-        dim: "listening",
-        dimLabel: "听力",
-        title: "听力强化",
-        detail: "应用课文 Shadowing：1.0x 跟读 → 1.2x 脱稿跟读",
-      },
-      {
-        id: "B5",
-        dim: "practice",
-        dimLabel: "练习",
-        title: "习题练习 II",
-        detail: "完成课后练习 II + 同步练习册，记录错题",
-      },
-    ];
-  }
-
-  // Day C
+  // Day A / Day B / Day C share ONE unified 5-dimension checklist per lesson.
+  // Each dimension only needs to be checked once per lesson; checking all 5 completes the lesson!
+  const unlockedVerbDrill = lessonId >= 14;
   return [
     {
-      id: "C1",
+      id: `L${lessonId}-vocab`,
       dim: "vocab",
       dimLabel: "单词",
-      title: "整课默写",
+      title: "新词背诵与巩固",
       detail: w?.total
-        ? `默写本课全部 ${w.total} 词：遮假名写汉字，错词加入顽固词`
-        : "本课单词遮假名写汉字，错词加入顽固词",
+        ? `${batchSummaryText(w)} · 声调 · 固定助词搭配 · 默写抽查`
+        : "背诵本课新词：声调 · 自他动词分类 · 固定助词搭配与默写",
     },
     {
-      id: "C2",
+      id: `L${lessonId}-grammar`,
       dim: "grammar",
       dimLabel: "语法",
-      title: "语法复述",
-      detail: `不看书画出第 ${lessonId} 课语法关系图并复述`,
+      title: "语法精学与辨析",
+      detail: lesson
+        ? `精学 ${lesson.grammar.length} 条语法（${lesson.grammar[0]}）${
+            unlockedVerbDrill ? " + 动词变形快问快答" : ""
+          }`
+        : "精学本课核心语法并造句辨析",
     },
     {
-      id: "C3",
+      id: `L${lessonId}-text`,
       dim: "text",
       dimLabel: "课文",
-      title: "课文朗读",
-      detail: "基本课文 + 应用课文朗读录音，自评流畅度",
+      title: "基本 + 应用课文",
+      detail: "熟读基本课文 A/B/C/D 与应用课文，看中文口译并背诵高频地道表达",
     },
     {
-      id: "C4",
+      id: `L${lessonId}-listening`,
       dim: "listening",
       dimLabel: "听力",
-      title: "听写训练",
-      detail: "课文听写 10 句，逐句对照原文订正",
+      title: "盲听与跟读强化",
+      detail: w?.size
+        ? `盲听本课单词与课文录音 2 遍 + 1.0x→1.2x Shadowing 跟读（今日 ${w.size} 词）`
+        : "盲听生词与课文录音 2 遍 + 应用课文 1.0x→1.2x Shadowing 跟读",
     },
     {
-      id: "C5",
+      id: `L${lessonId}-practice`,
       dim: "practice",
       dimLabel: "练习",
-      title: "整课小测",
-      detail: "自出 10 题综合测（词汇 4 + 语法 4 + 听力 2）",
+      title: "课后习题与自测",
+      detail: "完成课后练习 I / II 与整课小测，错题随手记入错题本",
     },
   ];
+}
+
+/** Returns tasks for this lesson completed on earlier dates (< today) so they don't need re-checking */
+export function getPrevCompletedTaskMap(
+  state: Pick<PersistedN2State, "lessons">,
+  lessonId: number,
+  today = todayStr()
+): Record<string, string> {
+  const raw = state.lessons?.[lessonId]?.completedTasks ?? {};
+  const result: Record<string, string> = {};
+  for (const [taskId, date] of Object.entries(raw)) {
+    if (date && date < today) {
+      result[taskId] = date;
+    }
+  }
+  return result;
 }
 
 export function getTasksForDay(state: PersistedN2State, day: ScheduleDay): TaskItem[] {

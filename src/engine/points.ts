@@ -10,7 +10,9 @@ export interface StreakTier {
 }
 
 export const BASE_CHECKIN_POINTS = 10;
-export const FULL_TASK_BONUS = 5;
+export const PER_EXTRA_TASK_BONUS = 2;
+export const FULL_TASK_BONUS = 3;
+export const MAX_LESSON_POINTS_DAYS = 3;
 export const UNIT_REVIEW_BONUS = 15;
 
 /** MOJiTest daily cross-study vocab checkoff rewards */
@@ -429,34 +431,101 @@ export function calcStreak(
   };
 }
 
+/** Counts distinct past study days (< today) already checked/progressed on this lesson */
+export function countPriorLessonStudyDays(
+  state: Pick<PersistedN2State, "checkins" | "lessons">,
+  lessonId: number,
+  today = todayStr()
+): number {
+  const studyDates = new Set<string>();
+  for (const [d, rec] of Object.entries(state.checkins ?? {})) {
+    if (d < today && rec?.completedAt && !rec.isReviewDay && rec.lessonId === lessonId) {
+      studyDates.add(d);
+    }
+  }
+  const completedTasks = state.lessons?.[lessonId]?.completedTasks ?? {};
+  for (const doneDate of Object.values(completedTasks)) {
+    if (doneDate && doneDate < today) {
+      studyDates.add(doneDate);
+    }
+  }
+  return studyDates.size;
+}
+
+export function calcCheckinTaskBonus(
+  todayCheckedCount: number,
+  allTasksDone: boolean,
+  overLessonDayCap = false
+): {
+  extraTaskBonus: number;
+  fullTaskBonus: number;
+} {
+  if (overLessonDayCap) {
+    return { extraTaskBonus: 0, fullTaskBonus: 0 };
+  }
+  const extraTaskBonus =
+    todayCheckedCount > 1 ? (todayCheckedCount - 1) * PER_EXTRA_TASK_BONUS : 0;
+  const fullTaskBonus = todayCheckedCount >= 1 && allTasksDone ? FULL_TASK_BONUS : 0;
+  return { extraTaskBonus, fullTaskBonus };
+}
+
 export function previewTodayCheckinPoints(
   state: Pick<
     PersistedN2State,
     "checkins" | "weeklyRestByWeek" | "redeemedRestDates" | "forceMajeureDates" | "restDates"
   >,
-  options: { allTasksDone: boolean; isUnitReview: boolean },
+  options: {
+    todayCheckedCount?: number;
+    allTasksDone: boolean;
+    isUnitReview: boolean;
+    overLessonDayCap?: boolean;
+  },
   today = todayStr()
 ): {
   nextStreak: number;
   tier: StreakTier;
   base: number;
   streakBonus: number;
+  extraTaskBonus: number;
   fullTaskBonus: number;
   unitBonus: number;
   total: number;
+  overLessonDayCap: boolean;
 } {
   const streak = calcStreak(state, today);
   const nextStreak = streak.todayDone ? streak.current : streak.current + 1;
   const tier = getTierForStreak(nextStreak);
-  const fullTaskBonus = options.allTasksDone ? FULL_TASK_BONUS : 0;
+
+  if (options.overLessonDayCap && !options.isUnitReview) {
+    return {
+      nextStreak,
+      tier,
+      base: 0,
+      streakBonus: 0,
+      extraTaskBonus: 0,
+      fullTaskBonus: 0,
+      unitBonus: 0,
+      total: 0,
+      overLessonDayCap: true,
+    };
+  }
+
+  const effectiveCount = options.todayCheckedCount ?? (options.allTasksDone ? 5 : 1);
+  const { extraTaskBonus, fullTaskBonus } = calcCheckinTaskBonus(
+    effectiveCount,
+    options.allTasksDone,
+    false
+  );
   const unitBonus = options.isUnitReview ? UNIT_REVIEW_BONUS : 0;
   return {
     nextStreak,
     tier,
     base: tier.base,
     streakBonus: tier.bonus,
+    extraTaskBonus,
     fullTaskBonus,
     unitBonus,
-    total: tier.total + fullTaskBonus + unitBonus,
+    total: tier.total + extraTaskBonus + fullTaskBonus + unitBonus,
+    overLessonDayCap: false,
   };
 }
