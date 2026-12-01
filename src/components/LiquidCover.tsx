@@ -41,6 +41,7 @@ export function LiquidCover({
   const checkinRec = state.checkins[today];
   const todayDone = !!checkinRec?.completedAt;
   const mojiCount = (checkinRec?.mojitestReviewDone ? 1 : 0) + (checkinRec?.mojitestNewDone ? 1 : 0);
+  const duolingoDone = !!checkinRec?.duolingoDone;
 
   // Motionface / sandydesignstudio inspired Kinetic Typography Arc Wheel tracks
   const wheelTracks = useMemo<WheelTrack[]>(() => {
@@ -71,6 +72,10 @@ export function LiquidCover({
       { id: "main", label: mainTitle, accent: true },
       { id: "lesson", label: lessonCaption },
       { id: "moji", label: `MOJiTest ${mojiCount}/2` },
+      {
+        id: "duolingo",
+        label: duolingoDone ? "多邻国 · 已打卡" : "多邻国 · 待打卡 +2P",
+      },
       { id: "grammar", label: `L${grammarFocus.lessonId} 语法 · ${grammarFocus.stageLabel}` },
       {
         id: "unit",
@@ -84,6 +89,7 @@ export function LiquidCover({
     state.currentLesson,
     state.dayPhase,
     mojiCount,
+    duolingoDone,
     grammarFocus.lessonId,
     grammarFocus.stageLabel,
   ]);

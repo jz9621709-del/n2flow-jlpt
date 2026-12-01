@@ -13,7 +13,12 @@ import {
 import type { ChatMessage, MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
 import { callRemoteTutor, runLocalTutor } from "../engine/tutor";
-import { buildMistakeDraftFromExchange } from "../engine/mistakeExtractor";
+import {
+  buildMistakeDraftFromExchange,
+  isQuestionLikeText,
+  normalizeMistakeType,
+  sanitizeAIMistakeDraft,
+} from "../engine/mistakeExtractor";
 import { burstFromEvent } from "../components/SparkBurst";
 import { LiquidCard, MarkdownView, SectionHeader, SwissTag } from "../components/SwissUI";
 
@@ -30,9 +35,27 @@ const QUICK_PROMPTS = [
 const MISTAKE_TYPE_TAG: Record<MistakeType, string> = {
   particle: "助词 / 语法",
   conjugation: "动词变形",
-  reading: "词汇 / 读音",
+  meaning: "词汇 / 词义",
   listening: "听力盲区",
 };
+
+function resolveDraftForMessage(
+  msg: ChatMessage,
+  prevUser: string | undefined,
+  state: ReturnType<typeof useN2Store.getState>
+) {
+  const rebuilt = buildMistakeDraftFromExchange({
+    question: prevUser,
+    reply: msg.content,
+    state,
+  });
+  if (!msg.suggestedMistake) return rebuilt;
+  const sanitized = sanitizeAIMistakeDraft(msg.suggestedMistake);
+  if (isQuestionLikeText(sanitized.front) && rebuilt && !isQuestionLikeText(rebuilt.front)) {
+    return rebuilt;
+  }
+  return sanitized;
+}
 
 export function CoachPage({
   onGoSettings,
@@ -113,13 +136,7 @@ export function CoachPage({
       msgIdx > 0 && state.chats[msgIdx - 1]?.role === "user"
         ? state.chats[msgIdx - 1].content
         : undefined;
-    const draft =
-      msg.suggestedMistake ??
-      buildMistakeDraftFromExchange({
-        question: prevUser,
-        reply: msg.content,
-        state,
-      });
+    const draft = resolveDraftForMessage(msg, prevUser, state);
 
     if (!draft) {
       state.toast("该条回复暂无可收录的错题知识点", "info");
@@ -127,7 +144,7 @@ export function CoachPage({
     }
 
     const created = state.addMistake({
-      type: draft.type,
+      type: normalizeMistakeType(draft.type),
       front: draft.front,
       note: draft.note,
       lessonId: draft.lessonId,
@@ -136,7 +153,9 @@ export function CoachPage({
     });
     state.patchChatMessage(msg.id, { savedMistakeId: created.id });
     burstFromEvent(e, { tone: "emerald", count: 14, spread: 64 });
-    state.toast(`已加入错题本「${created.front}」`, "ok");
+    const shortLabel =
+      created.front.length > 24 ? `${created.front.slice(0, 23)}…` : created.front;
+    state.toast(`已加入错题本「${shortLabel}」`, "ok");
   };
 
   const handleRecallMessage = (msg: ChatMessage) => {
@@ -264,19 +283,15 @@ export function CoachPage({
               msgIdx > 0 && state.chats[msgIdx - 1]?.role === "user"
                 ? state.chats[msgIdx - 1].content
                 : undefined;
-            const draft =
-              msg.suggestedMistake ??
-              buildMistakeDraftFromExchange({
-                question: prevUser,
-                reply: msg.content,
-                state,
-              });
+            const draft = resolveDraftForMessage(msg, prevUser, state);
             const matchedMistake = msg.savedMistakeId
               ? state.mistakes.find((m) => m.id === msg.savedMistakeId)
               : draft
               ? state.mistakes.find(
                   (m) =>
-                    m.front === draft.front &&
+                    (m.front === draft.front ||
+                      (!!draft.detail?.sourceQuestion &&
+                        m.detail?.sourceQuestion === draft.detail.sourceQuestion)) &&
                     m.lessonId === (draft.lessonId ?? state.currentLesson)
                 )
               : undefined;
@@ -338,7 +353,7 @@ export function CoachPage({
                         draft && (
                           <>
                             <span className="font-mono text-[10px] font-semibold text-swiss-ink3">
-                              {MISTAKE_TYPE_TAG[draft.type]} · L{draft.lessonId ?? state.currentLesson}
+                              {MISTAKE_TYPE_TAG[normalizeMistakeType(draft.type)]} · L{draft.lessonId ?? state.currentLesson}
                             </span>
                             <button
                               type="button"

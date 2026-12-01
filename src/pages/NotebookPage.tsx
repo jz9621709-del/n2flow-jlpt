@@ -20,7 +20,12 @@ import type { MistakeItem, MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
 import { isStubbornCard } from "../engine/ebbinghaus";
 import { exportDailyReminderIcs, exportScheduleIcs } from "../engine/export";
-import { buildDisplaySheetForMistake, hasJapaneseKana } from "../engine/mistakeExtractor";
+import {
+  buildDisplaySheetForMistake,
+  getCollapsedSummaryForMistake,
+  hasJapaneseKana,
+  normalizeMistakeType,
+} from "../engine/mistakeExtractor";
 import { speakJapanese } from "../engine/tts";
 import { testAIConnection } from "../engine/tutor";
 import {
@@ -37,7 +42,7 @@ const FILTER_TABS: Array<{ key: "all" | MistakeType; label: string }> = [
   { key: "all", label: "全部" },
   { key: "particle", label: "助词" },
   { key: "conjugation", label: "变形" },
-  { key: "reading", label: "读音" },
+  { key: "meaning", label: "词义" },
   { key: "listening", label: "听力" },
 ];
 
@@ -304,10 +309,10 @@ function ExpandedMistakeDetails({
             <Check size={12} />
             {mistake.mastered ? "已掌握（点击撤销）" : "标记已掌握"}
           </button>
-          {hasJapaneseKana(mistake.front) && (
+          {sheet.infoRows[0]?.speakText && (
             <button
               type="button"
-              onClick={() => onSpeak(`${mistake.id}-head`, mistake.front)}
+              onClick={() => onSpeak(`${mistake.id}-head`, sheet.infoRows[0].speakText!)}
               className="liquid-pill swiss-press inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-swiss-ink2"
             >
               <Volume2 size={11} />
@@ -363,7 +368,7 @@ export function NotebookPage({
 
   const stubbornCards = state.reviewCards.filter(isStubbornCard);
   const filteredMistakes = state.mistakes
-    .filter((m) => filter === "all" || m.type === filter)
+    .filter((m) => filter === "all" || normalizeMistakeType(m.type) === filter)
     .slice()
     .reverse();
 
@@ -468,6 +473,8 @@ export function NotebookPage({
               <div className="divide-y divide-swiss-line">
                 {filteredMistakes.map((m) => {
                   const isExpanded = !!expandedIds[m.id];
+                  const normalizedType = normalizeMistakeType(m.type);
+                  const summary = getCollapsedSummaryForMistake(m);
                   return (
                     <div key={m.id} className={m.mastered ? "opacity-65" : ""}>
                       {/* Clickable Collapsed Header */}
@@ -487,7 +494,7 @@ export function NotebookPage({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <SwissTag tone={m.mastered ? "emerald" : "red"}>
-                              {FILTER_TABS.find((t) => t.key === m.type)?.label}
+                              {FILTER_TABS.find((t) => t.key === normalizedType)?.label}
                             </SwissTag>
                             {m.source === "ai" && <SwissTag tone="cobalt">AI 私教</SwissTag>}
                             {m.source === "review" && <SwissTag tone="amber">复习</SwissTag>}
@@ -496,15 +503,15 @@ export function NotebookPage({
                             </span>
                           </div>
                           <p
-                            className={`mt-2 text-[14px] font-semibold text-swiss-ink ${
-                              m.mastered ? "line-through" : ""
-                            }`}
+                            className={`mt-2 text-[14px] font-semibold leading-snug text-swiss-ink ${
+                              !isExpanded ? "line-clamp-2" : ""
+                            } ${m.mastered ? "line-through" : ""}`}
                           >
-                            {m.front}
+                            {summary.headline}
                           </p>
-                          {!isExpanded && m.note && (
+                          {!isExpanded && summary.subline && (
                             <p className="mt-1 line-clamp-1 text-[12px] text-swiss-ink2">
-                              {m.note}
+                              {summary.subline}
                             </p>
                           )}
                         </div>

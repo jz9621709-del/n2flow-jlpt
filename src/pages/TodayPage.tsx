@@ -34,6 +34,7 @@ import {
 } from "../engine/dates";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  DUOLINGO_POINTS,
   FULL_TASK_BONUS,
   MAX_LESSON_POINTS_DAYS,
   MOJITEST_COMBO_BONUS,
@@ -74,7 +75,7 @@ import { VocabDrawer } from "../components/VocabDrawer";
 const MISTAKE_TYPES: Array<{ key: MistakeType; label: string }> = [
   { key: "particle", label: "助词" },
   { key: "conjugation", label: "变形" },
-  { key: "reading", label: "读音" },
+  { key: "meaning", label: "词义" },
   { key: "listening", label: "听力" },
 ];
 
@@ -145,6 +146,7 @@ export function TodayPage({
   const mojiReviewDone = !!checkinRec?.mojitestReviewDone;
   const mojiNewDone = !!checkinRec?.mojitestNewDone;
   const mojiCount = (mojiReviewDone ? 1 : 0) + (mojiNewDone ? 1 : 0);
+  const duolingoDone = !!checkinRec?.duolingoDone;
 
   const rewardPreview = useMemo(
     () =>
@@ -236,6 +238,26 @@ export function TodayPage({
       } else {
         state.toast(`已取消 ${label}`, "info");
       }
+    }
+  };
+
+  const handleDuolingoToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const res = state.toggleDuolingo(today);
+    if (res.done) {
+      burstFromEvent(e, { tone: "emerald", count: 10, spread: 48 });
+      state.toast(
+        res.pointsAwarded > 0
+          ? `多邻国每日打卡完成 · +${res.pointsAwarded} PTS`
+          : "已勾选多邻国每日打卡",
+        "ok"
+      );
+    } else {
+      state.toast(
+        res.pointsAwarded < 0
+          ? `已取消多邻国打卡 · 已退回 ${res.pointsAwarded} PTS`
+          : "已取消多邻国打卡",
+        "info"
+      );
     }
   };
 
@@ -479,20 +501,30 @@ export function TodayPage({
 
             <div className="px-4 py-3">
               <p className="font-mono text-[9.5px] font-semibold tracking-[0.12em] text-swiss-ink3">
-                MOJI · SRS
+                MOJI · 拓展
               </p>
               <div className="mt-1 flex items-center gap-2 font-mono tnum">
                 <span className="text-[19px] font-extrabold leading-none text-swiss-ink">
                   {mojiCount}/2
                 </span>
-                <span
-                  title={grammarFocus.browsedToday ? "今日语法已完成" : "今日语法待浏览"}
-                  className={`h-2 w-2 rounded-full ${
-                    grammarFocus.browsedToday
-                      ? "bg-swiss-emerald shadow-[0_0_8px_rgba(5,150,105,0.6)]"
-                      : "bg-swiss-cobalt shadow-[0_0_8px_rgba(37,99,235,0.5)]"
-                  }`}
-                />
+                <div className="flex items-center gap-1.5">
+                  <span
+                    title={duolingoDone ? "多邻国今日已打卡 (+2P)" : "多邻国今日待打卡 (+2P)"}
+                    className={`h-2 w-2 rounded-full ${
+                      duolingoDone
+                        ? "bg-swiss-emerald shadow-[0_0_8px_rgba(5,150,105,0.6)]"
+                        : "bg-swiss-ink3/30"
+                    }`}
+                  />
+                  <span
+                    title={grammarFocus.browsedToday ? "今日语法已完成" : "今日语法待浏览"}
+                    className={`h-2 w-2 rounded-full ${
+                      grammarFocus.browsedToday
+                        ? "bg-swiss-emerald shadow-[0_0_8px_rgba(5,150,105,0.6)]"
+                        : "bg-swiss-cobalt shadow-[0_0_8px_rgba(37,99,235,0.5)]"
+                    }`}
+                  />
+                </div>
               </div>
             </div>
 
@@ -895,11 +927,11 @@ export function TodayPage({
         )}
       </section>
 
-      {/* ===== 02 // MOJITEST + DAILY 1-LESSON EBBINGHAUS GRAMMAR ===== */}
+      {/* ===== 02 // MOJITEST + DUOLINGO + DAILY 1-LESSON EBBINGHAUS GRAMMAR ===== */}
       <section className="anim-enter-d3 px-4">
         <SectionHeader
           index="02"
-          title="词库 · 语法"
+          title="词库 · 拓展 · 语法"
           right={
             <button
               type="button"
@@ -972,6 +1004,34 @@ export function TodayPage({
             </button>
           </LiquidCard>
         </div>
+
+        {/* Part A2: Duolingo Daily Checkoff Card */}
+        <LiquidCard
+          className={`mt-3 !rounded-[22px] transition-all duration-300 ${
+            duolingoDone ? "!border-swiss-emerald/35 !bg-swiss-emeraldSoft/85" : ""
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handleDuolingoToggle}
+            className="swiss-press group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <SwissCheckbox checked={duolingoDone} tone="emerald" />
+              <div className="min-w-0">
+                <p className="text-[14.5px] font-bold tracking-[-0.02em] text-swiss-ink">
+                  多邻国打卡
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] font-medium text-swiss-ink3">
+                  {duolingoDone ? "DUOLINGO · 已完成 ✓" : "DUOLINGO · 每日轻练打卡"}
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full bg-swiss-emeraldSoft px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-swiss-emerald">
+              +{DUOLINGO_POINTS}P
+            </span>
+          </button>
+        </LiquidCard>
 
         {/* Part B: Single-Lesson Ebbinghaus Grammar Glass Card */}
         <LiquidCard className="mt-3">
@@ -1303,10 +1363,10 @@ export function TodayPage({
           </div>
           <div className="p-4">
             <p className="font-mono text-[10.5px] font-bold text-swiss-cobalt">
-              02 · MOJITEST 与每日单课语法（均可撤回退分）
+              02 · MOJITEST、多邻国与每日单课语法（均可撤回退分）
             </p>
             <p className="mt-1">
-              MOJi 复习 +6P、新学 +6P、双修 +3P；艾宾浩斯每日单课语法 +4P。主线打卡、任务勾选、MOJi 与语法均支持撤回并自动退回对应积分。
+              MOJi 复习 +6P、新学 +6P、双修 +3P；多邻国每日打卡 +{DUOLINGO_POINTS}P；艾宾浩斯每日单课语法 +4P。主线打卡、任务勾选、MOJi、多邻国与语法均支持撤回并自动退回对应积分。
             </p>
           </div>
           <div className="p-4">

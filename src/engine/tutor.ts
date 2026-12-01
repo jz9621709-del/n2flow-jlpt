@@ -13,6 +13,7 @@ import {
   buildMistakeDraftFromExchange,
   buildMistakeDraftFromTopic,
   findMatchingFaq,
+  normalizeMistakeType,
 } from "./mistakeExtractor";
 import { calcMultiDayRedeemQuotes, calcRedeemQuote, getWeeklyRestDate } from "./points";
 import {
@@ -34,7 +35,7 @@ const FAQ_LIST = tutorFaqRaw as FAQEntry[];
 const MISTAKE_LABELS: Record<MistakeType, string> = {
   particle: "助词误用",
   conjugation: "动词变形",
-  reading: "单词读音",
+  meaning: "词汇 / 词义",
   listening: "听力盲区",
 };
 
@@ -260,10 +261,10 @@ export function runLocalTutor(
     const table = [
       "| 收录字段 | 归档内容 |",
       "| --- | --- |",
-      `| 词条 / 考点 | **${draft.front}** |`,
+      `| 核心结论 | **${draft.front}** |`,
       `| 错题分类 | ${MISTAKE_LABELS[draft.type]} |`,
       `| 所属课程 | 第 ${draft.lessonId ?? state.currentLesson} 课 |`,
-      `| 核心摘要 | ${draft.note || "已附详细解析"} |`,
+      `| 补充要点 | ${draft.note || "已附详细解析"} |`,
       ...(detailCols ? [`| 附带详表 | ${detailCols} |`] : []),
     ].join("\n");
 
@@ -367,7 +368,7 @@ export function runLocalTutor(
           quote.finalCost
         } PTS**${quote.multiplier > 1 ? `（含防连休溢价 ${quote.multiplier}x）` : ""}\n- 你当前余额：**${
           state.points
-        } PTS**（还差 **${quote.finalCost - state.points} PTS**）\n\n> 先完成今日主线 + MOJiTest 复习/新学 + 语法浏览攒分后再来兑换；若是突发急事/不可抗力导致断卡，请说明具体原因。`,
+        } PTS**（还差 **${quote.finalCost - state.points} PTS**）\n\n> 先完成今日主线 + MOJiTest 复习/新学 + 多邻国（+2）+ 语法浏览攒分后再来兑换；若是突发急事/不可抗力导致断卡，请说明具体原因。`,
         schedule_updated: false,
         mode: "local",
       };
@@ -419,7 +420,7 @@ export function runLocalTutor(
           !weeklyRest
             ? "- **用免费额度**：你本周的「1 天免费自主休息日」还没用，直接点今日看板的「去选择」即可免费休 1 天且不断卡！\n"
             : ""
-        }- **先攒够积分**：完成今日主线 + MOJiTest 复习/新学（+15）+ 语法直呈浏览（+4）快速攒分。\n- **急事 / 不可抗力特批**：如果确实遇到**生病、出差、考试周、家事等不可抗力**需要推迟或整段大幅延后，直接把原因告诉我，我可以直接免积分帮你调期！`,
+        }- **先攒够积分**：完成今日主线 + MOJiTest 复习/新学（+15）+ 多邻国（+2）+ 语法直呈浏览（+4）快速攒分。\n- **急事 / 不可抗力特批**：如果确实遇到**生病、出差、考试周、家事等不可抗力**需要推迟或整段大幅延后，直接把原因告诉我，我可以直接免积分帮你调期！`,
         schedule_updated: false,
         mode: "local",
       };
@@ -507,10 +508,10 @@ export function runLocalTutor(
     const counts: Record<MistakeType, number> = {
       particle: 0,
       conjugation: 0,
-      reading: 0,
+      meaning: 0,
       listening: 0,
     };
-    for (const m of recent) counts[m.type] += 1;
+    for (const m of recent) counts[normalizeMistakeType(m.type)] += 1;
     const sorted = (Object.entries(counts) as Array<[MistakeType, number]>).sort(
       (a, b) => b[1] - a[1]
     );
@@ -610,14 +611,14 @@ export async function callRemoteTutor(
 
   const provider = detectProvider(ai);
   const sysPrompt = `你是 N2-Flow 的专属日语备考私教与排期规划师，精通《新标准日本语》80 课。
-回答务必简洁、有结构（尽量附 Markdown 对比/变形/词义表格与带中文括号翻译的日文例句，方便一键归档至错题本）。
+回答务必简洁、有结构（尽量在首段给出精炼的「**核心结论**：…」陈述句总结，并附 Markdown 对比/变形/词义表格与带中文括号翻译的日文例句，方便一键归档至错题本）。
 【严格积分、调期与错题本接口规则】
 1. 如果用户提出**普通顺延、休息、补签**要求，必须自动通过商店扣分，返回 JSON：
    {"reply":"Markdown回复（告知将按商店实时动态价自动扣分；其中 postpone_1d 顺延 1 天券会中断连续打卡但免自动扣分，extra_rest_day 额外自主休息日受护盾保护不断卡）","schedule_updated":true,"updated_state":{"storeRedeem":{"rewardId":"postpone_1d|extra_rest_day|recover_yesterday","days":1,"targetDate":"YYYY-MM-DD"}}}
 2. 仅当用户说明**急事或不可抗力因素**（生病、出差、考试周、家事、突发紧急状况等）需要推迟或整段大幅延后时，使用免扣分特批调期通道，返回 JSON：
    {"reply":"Markdown回复","schedule_updated":true,"updated_state":{"forceMajeureShift":{"days":5,"resumeDate":"YYYY-MM-DD(可选)","reason":"简短原因"}}}
 3. 如果用户明确要求**把刚学到的单词/语法/易错点加入或记录到错题本**（如"把这个加入错题本"、"帮我记进错题本"），返回结构化 JSON 写入错题本（务必尽量填写 detailed table 与 examples）：
-   {"reply":"Markdown确认回复","schedule_updated":true,"updated_state":{"addMistakes":[{"type":"particle|conjugation|reading|listening","front":"核心考点或单词标题","note":"一句话核心总结","lessonId":14,"detail":{"reading":"假名(可选)","meaning":"核心释义(可选)","grammarRule":"接续或变形规则(可选)","mistakePoint":"最容易踩坑点","memoryTip":"速记口诀(可选)","examples":[{"jp":"日文例句","cn":"中文翻译","note":"要点(可选)"}],"table":{"title":"对比/变形详表","headers":["列1","列2","列3"],"rows":[["数据1","数据2","数据3"]]},"markdownDetail":"完整Markdown解析(可选)"}}]}}
+   {"reply":"Markdown确认回复","schedule_updated":true,"updated_state":{"addMistakes":[{"type":"particle|conjugation|meaning|listening","front":"AI消化总结的精炼陈述句核心结论(15-55字，严禁照搬用户提问或写成疑问句，直接写核心释义/区分结论/变形规律)","note":"互补的易错点或简短例句(陈述句)","lessonId":14,"detail":{"reading":"假名(可选)","meaning":"核心释义(可选)","grammarRule":"接续或变形规则(可选)","mistakePoint":"最容易踩坑点","memoryTip":"速记口诀(可选)","sourceQuestion":"原提问(可选，仅展开详情时展示)","examples":[{"jp":"日文例句","cn":"中文翻译","note":"要点(可选)"}],"table":{"title":"对比/变形详表","headers":["列1","列2","列3"],"rows":[["数据1","数据2","数据3"]]},"markdownDetail":"完整Markdown解析(可选)"}}]}}
 4. 其余语法/查词问题直接返回 Markdown 回复即可。`;
 
   const ctxJson = JSON.stringify(buildCoachContextPayload(state));

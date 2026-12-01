@@ -10,6 +10,7 @@ import {
 import { useN2Store } from "../store/useN2Store";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  DUOLINGO_POINTS,
   FULL_TASK_BONUS,
   MAX_LESSON_POINTS_DAYS,
   MOJITEST_COMBO_BONUS,
@@ -166,8 +167,10 @@ export function PointsModal({ open, onClose }: { open: boolean; onClose: () => v
             </p>
           </div>
           <div className="px-2">
-            <span className="text-white/50">MOJI</span>
-            <p className="mt-0.5 font-bold text-emerald-400">+{mojiMax}P</p>
+            <span className="text-white/50">MOJI · 多邻国</span>
+            <p className="mt-0.5 font-bold text-emerald-400">
+              +{mojiMax}P / +{DUOLINGO_POINTS}P
+            </p>
           </div>
           <div className="pl-2">
             <span className="text-white/50">语法</span>

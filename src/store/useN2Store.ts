@@ -19,8 +19,10 @@ import type {
 import { TOTAL_LESSONS, getLesson, isUnitEndLesson } from "../engine/curriculum";
 import { addDays, diffDays, firstSundayOf, getWeekKey, todayStr } from "../engine/dates";
 import { applyReviewFeedback, createReviewCard } from "../engine/ebbinghaus";
+import { normalizeMistakeType, sanitizeAIMistakeDraft } from "../engine/mistakeExtractor";
 import {
   DAILY_GRAMMAR_BROWSE_POINTS,
+  DUOLINGO_POINTS,
   MAX_LESSON_POINTS_DAYS,
   MISSED_DAY_PENALTY_BASE,
   MISSED_DAY_PENALTY_CONSECUTIVE,
@@ -64,6 +66,14 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 function makeId(prefix = "id"): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeMistakeList(list: MistakeItem[] | undefined): MistakeItem[] {
+  if (!Array.isArray(list)) return [];
+  return list.map((m) => ({
+    ...m,
+    type: normalizeMistakeType(m.type),
+  }));
 }
 
 function appendUniqueRestDates(list: string[], fromDate: string, count: number): string[] {
@@ -213,6 +223,8 @@ interface N2Store extends PersistedN2State {
     kind: "review" | "new",
     date?: string
   ) => { done: boolean; pointsAwarded: number; comboTriggered: boolean };
+
+  toggleDuolingo: (date?: string) => { done: boolean; pointsAwarded: number };
 
   completeDailyGrammarBrowse: (
     lessonId: number,
@@ -688,6 +700,63 @@ export const useN2Store = create<N2Store>()(
         return { done: nextDone, pointsAwarded: delta, comboTriggered };
       },
 
+      toggleDuolingo: (date = todayStr()) => {
+        const state = get();
+        const prev = state.checkins[date] ?? { date, taskIds: [] };
+        const nextDone = !prev.duolingoDone;
+
+        const nextRec: CheckinRecord = {
+          ...prev,
+          duolingoDone: nextDone,
+        };
+
+        let delta = 0;
+        const ledgerAdds: PointsLedgerEntry[] = [];
+        let runningBalance = state.points;
+
+        if (nextDone) {
+          if (!prev.duolingoPointsAwarded) {
+            delta = DUOLINGO_POINTS;
+            runningBalance += DUOLINGO_POINTS;
+            nextRec.duolingoPointsAwarded = true;
+            ledgerAdds.push({
+              id: makeId("pts"),
+              date,
+              createdAt: new Date().toISOString(),
+              delta: DUOLINGO_POINTS,
+              balanceAfter: runningBalance,
+              reason: "多邻国每日打卡",
+              kind: "duolingo",
+            });
+          }
+        } else if (prev.duolingoPointsAwarded) {
+          const refund = Math.min(runningBalance, DUOLINGO_POINTS);
+          delta = refund > 0 ? -refund : 0;
+          runningBalance -= refund;
+          nextRec.duolingoPointsAwarded = false;
+          if (refund > 0) {
+            ledgerAdds.push({
+              id: makeId("pts"),
+              date,
+              createdAt: new Date().toISOString(),
+              delta: -refund,
+              balanceAfter: runningBalance,
+              reason: "取消多邻国每日打卡（退回积分）",
+              kind: "duolingo",
+            });
+          }
+        }
+
+        set({
+          checkins: { ...state.checkins, [date]: nextRec },
+          points: runningBalance,
+          pointsLedger: [...ledgerAdds, ...state.pointsLedger].slice(0, 80),
+          lastPointsGain: delta > 0 ? { amount: delta, stamp: Date.now() } : state.lastPointsGain,
+        });
+
+        return { done: nextDone, pointsAwarded: delta };
+      },
+
       completeDailyGrammarBrowse: (lessonId, stageLabel, rating = "easy", date = todayStr()) => {
         const state = get();
         const prev = state.checkins[date] ?? { date, taskIds: [] };
@@ -1098,7 +1167,7 @@ export const useN2Store = create<N2Store>()(
                     id: makeId("mk"),
                     createdAt: new Date().toISOString(),
                     date: today,
-                    type: "reading" as const,
+                    type: "meaning" as const,
                     front: `第 ${lessonId} 课语法/词汇遗忘`,
                     note: "艾宾浩斯复习反馈为「完全遗忘」，已重置 1-2-4-7-15 周期",
                     lessonId,
@@ -1552,7 +1621,7 @@ export const useN2Store = create<N2Store>()(
           id: makeId("mk"),
           createdAt: new Date().toISOString(),
           date: todayStr(),
-          type: item.type,
+          type: normalizeMistakeType(item.type),
           front: item.front.trim(),
           note: item.note.trim(),
           lessonId: Math.min(TOTAL_LESSONS, Math.max(1, item.lessonId ?? get().currentLesson)),
@@ -1700,16 +1769,10 @@ export const useN2Store = create<N2Store>()(
 
         // Handle AI Coach structured mistake additions cleanly via addMistake API
         if (Array.isArray(patch.addMistakes) && patch.addMistakes.length > 0) {
-          const validTypes = new Set<MistakeType>([
-            "particle",
-            "conjugation",
-            "reading",
-            "listening",
-          ]);
           for (const rawItem of patch.addMistakes.slice(0, 10)) {
             const front = typeof rawItem?.front === "string" ? rawItem.front.trim() : "";
             if (!front) continue;
-            const type: MistakeType = validTypes.has(rawItem.type) ? rawItem.type : "particle";
+            const type = normalizeMistakeType(rawItem.type);
             const lessonId =
               typeof rawItem.lessonId === "number" && Number.isFinite(rawItem.lessonId)
                 ? Math.min(TOTAL_LESSONS, Math.max(1, Math.round(rawItem.lessonId)))
@@ -1770,13 +1833,20 @@ export const useN2Store = create<N2Store>()(
                 }
               : undefined;
 
-            const created = get().addMistake({
+            const sanitized = sanitizeAIMistakeDraft({
               type,
               front,
               note: typeof rawItem.note === "string" ? rawItem.note.trim() : "",
               lessonId,
-              source: "ai",
               detail,
+            });
+            const created = get().addMistake({
+              type: sanitized.type,
+              front: sanitized.front,
+              note: sanitized.note,
+              lessonId: sanitized.lessonId,
+              source: "ai",
+              detail: sanitized.detail,
             });
             addedMistakeIds.push(created.id);
             applied.push(
@@ -1861,6 +1931,7 @@ export const useN2Store = create<N2Store>()(
             points: typeof raw.points === "number" ? raw.points : s.points,
             pointsLedger: Array.isArray(raw.pointsLedger) ? raw.pointsLedger : s.pointsLedger,
             reviewPointsByDate: raw.reviewPointsByDate ?? {},
+            mistakes: normalizeMistakeList(raw.mistakes ?? s.mistakes),
             settings: {
               ...DEFAULT_SETTINGS,
               ...(raw.settings ?? {}),
@@ -1891,6 +1962,7 @@ export const useN2Store = create<N2Store>()(
             points: typeof raw.points === "number" ? raw.points : s.points,
             pointsLedger: Array.isArray(raw.pointsLedger) ? raw.pointsLedger : s.pointsLedger,
             reviewPointsByDate: raw.reviewPointsByDate ?? {},
+            mistakes: normalizeMistakeList(raw.mistakes ?? s.mistakes),
             settings: {
               ...DEFAULT_SETTINGS,
               ...(raw.settings ?? {}),
@@ -1928,6 +2000,7 @@ export const useN2Store = create<N2Store>()(
           points: typeof p.points === "number" ? p.points : current.points,
           pointsLedger: p.pointsLedger ?? current.pointsLedger,
           reviewPointsByDate: p.reviewPointsByDate ?? {},
+          mistakes: normalizeMistakeList(p.mistakes ?? current.mistakes),
           settings: {
             ...DEFAULT_SETTINGS,
             ...(p.settings ?? {}),

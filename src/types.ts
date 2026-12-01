@@ -1,7 +1,7 @@
 export type BookName = "初级上" | "初级下" | "中级上" | "中级下";
 export type JLPTLevel = "N5" | "N4" | "N3" | "N2";
 export type DayPhase = "Day A" | "Day B" | "Day C" | "Review Day";
-export type MistakeType = "particle" | "conjugation" | "reading" | "listening";
+export type MistakeType = "particle" | "conjugation" | "meaning" | "listening";
 export type ReviewRating = "easy" | "hard" | "forgot";
 export type RestKind = "weekly" | "redeemed" | "force-majeure" | "postpone";
 
@@ -84,6 +84,9 @@ export interface CheckinRecord {
   mojitestReviewPointsAwarded?: boolean;
   mojitestNewPointsAwarded?: boolean;
   mojitestComboAwarded?: boolean;
+  /** Duolingo daily checkoff (+2 PTS, refundable on uncheck) */
+  duolingoDone?: boolean;
+  duolingoPointsAwarded?: boolean;
   /** Daily 1-lesson Ebbinghaus grammar focus browse */
   grammarReviewedLessonId?: number;
   grammarReviewedStage?: string;
@@ -187,6 +190,7 @@ export interface PointsLedgerEntry {
     | "unit"
     | "review"
     | "mojitest"
+    | "duolingo"
     | "grammar"
     | "redeem"
     | "penalty"

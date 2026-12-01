@@ -20,6 +20,9 @@ export const MOJITEST_REVIEW_POINTS = 6;
 export const MOJITEST_NEW_POINTS = 6;
 export const MOJITEST_COMBO_BONUS = 3; // Total +15 PTS when both done
 
+/** Duolingo daily checkoff reward */
+export const DUOLINGO_POINTS = 2;
+
 /** Daily single-lesson Ebbinghaus grammar focus browse reward */
 export const DAILY_GRAMMAR_BROWSE_POINTS = 4;
 

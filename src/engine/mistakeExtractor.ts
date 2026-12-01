@@ -21,9 +21,16 @@ const FAQ_LIST = tutorFaqRaw as FAQEntry[];
 const MISTAKE_TYPE_LABEL: Record<MistakeType, string> = {
   particle: "助词 / 语法",
   conjugation: "动词变形",
-  reading: "词汇 / 读音",
+  meaning: "词汇 / 词义",
   listening: "听力盲区",
 };
+
+/** Maps legacy mistake types (e.g. "reading") seamlessly to "meaning". */
+export function normalizeMistakeType(raw: unknown): MistakeType {
+  if (raw === "meaning" || raw === "reading") return "meaning";
+  if (raw === "particle" || raw === "conjugation" || raw === "listening") return raw;
+  return "particle";
+}
 
 const SOURCE_LABEL: Record<MistakeItem["source"], string> = {
   ai: "AI 私教收录",
@@ -112,8 +119,14 @@ export function inferMistakeType(text: string): MistakeType {
   ) {
     return "conjugation";
   }
-  if (/读音|假名|发音|汉字|词库检索|是什么意思|什么意思|词义|单词/.test(text)) {
-    return "reading";
+  if (/词库检索|是什么意思|什么意思|词义|释义|含义|中文意思|中文释义|近义词|反义词|词汇|单词/.test(text)) {
+    return "meaning";
+  }
+  if (
+    !/助词|接续|句型|语法/.test(text) &&
+    /翻译|读音|假名|发音|汉字/.test(text)
+  ) {
+    return "meaning";
   }
   return "particle";
 }
@@ -307,6 +320,267 @@ const NON_KNOWLEDGE_SIGNATURES = [
   "### 暂无历史问答可收录",
 ];
 
+const QUESTION_OUTER_REGEX =
+  /^(?:请问|帮我|麻烦|我想问|请问一下|问一下|能告诉我|查一下)|(?:怎么区分|怎么用|怎么读|怎么念|怎么写|怎么变|如何区分|如何用|如何记忆|是什么意思|什么意思|啥意思|为什么|为何|区别是什么|有啥区别|有什么区别|哪里不一样|怎么选|选哪个|用哪个|能否|可以吗|怎么办|(?:吗|呢)\s*[？?]?)$/;
+
+const BOILERPLATE_LINE_REGEX =
+  /^(?:很好的问题|好问题|好的[，,！!。]?$|当然可以|当然[，,！!]|没问题[，,！!。]?$|明白了|收到|以下是|下面为你|下面帮你|接下来为你|为你整理|具体来说[，,：:\s]*$|我们可以这样看|关于这个问题|已自动整理|已为你整理|在\s*[\d,]+\s*词.*找到)/;
+
+/** Returns true when text looks like a user question or lookup prompt rather than a declarative takeaway. */
+export function isQuestionLikeText(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (/[?？]\s*$/.test(t)) return true;
+  const withoutQuotes = t.replace(/[「『"“][^」』"”]*[」』"”]/g, "").trim();
+  return QUESTION_OUTER_REGEX.test(withoutQuotes || t);
+}
+
+/** Returns true when text is a bare lead-in ending in a colon or conversational filler. */
+export function isBoilerplateLeadIn(text: string): boolean {
+  const t = text.trim();
+  if (t.length < 4) return true;
+  if (/[：:]\s*$/.test(t)) return true;
+  return BOILERPLATE_LINE_REGEX.test(t);
+}
+
+function clipClean(text: string, maxLen: number): string {
+  const s = text.replace(/\s+/g, " ").trim();
+  if (s.length <= maxLen) return s;
+  const minCut = Math.floor(maxLen * 0.62);
+  for (const sep of ["。", "；", "，", "; ", ", "]) {
+    const idx = s.lastIndexOf(sep, maxLen - 1);
+    if (idx >= minCut) {
+      return sep === "。" ? s.slice(0, idx + 1) : `${s.slice(0, idx).trimEnd()}…`;
+    }
+  }
+  return `${s.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function isSameOrContained(a: string, b: string): boolean {
+  const na = normalizeToken(a);
+  const nb = normalizeToken(b);
+  if (!na || !nb) return false;
+  return na === nb || (na.length >= 8 && nb.includes(na)) || (nb.length >= 8 && na.includes(nb));
+}
+
+function cleanCandidateLine(raw: string): string {
+  return stripMarkdown(raw)
+    .replace(/^(?:[-·*]|\d+\.)\s+/, "")
+    .trim();
+}
+
+function extractDeclarativeTakeaways({
+  trimmed,
+  headingTitle,
+  type,
+  vocabHits,
+  table,
+  examples,
+  mistakePoint,
+  memoryTip,
+  grammarRule,
+}: {
+  trimmed: string;
+  headingTitle: string;
+  type: MistakeType;
+  vocabHits: Array<{ lessonId: number; kana: string; kanji: string; cn: string; pos?: string }>;
+  table?: MistakeTable;
+  examples: MistakeExample[];
+  mistakePoint?: string;
+  memoryTip?: string;
+  grammarRule?: string;
+}): { front: string; note: string } {
+  const cleanHeading =
+    headingTitle && !isQuestionLikeText(headingTitle) && !isBoilerplateLeadIn(headingTitle)
+      ? headingTitle
+      : "";
+
+  const lines = trimmed.split(/\r?\n/);
+  const proseCandidates: string[] = [];
+  const ruleBullets: string[] = [];
+
+  let explicitConclusion = "";
+  let firstProseSubstantive = "";
+
+  for (const rawLine of lines) {
+    const t = rawLine.trim();
+    if (!t || t.startsWith("###") || t.startsWith("|") || /^>/.test(t) || /^[-*_]{3,}$/.test(t)) {
+      continue;
+    }
+
+    const isBullet = /^(?:[-·*]|\d+\.)\s+/.test(t);
+    const clean = cleanCandidateLine(t);
+    if (!clean || isQuestionLikeText(clean) || isBoilerplateLeadIn(clean)) {
+      continue;
+    }
+
+    // Priority 1: Explicit AI conclusion line
+    if (!explicitConclusion) {
+      const conclMatch = clean.match(
+        /^(?:核心结论|一句话总结|一句话记法|核心总结|总结|结论|核心区别|核心释义|要点总结|速记口诀|速记|核心)\s*[：:]\s*(.+)$/
+      );
+      if (conclMatch) {
+        const body = conclMatch[1].trim();
+        if (body && !isQuestionLikeText(body) && !isBoilerplateLeadIn(body)) {
+          explicitConclusion = body.length >= 8 ? body : clean;
+        }
+      }
+    }
+
+    if (isBullet) {
+      const kvBullet = t.match(/^(?:[-·*]|\d+\.)\s+\*\*([^*]+)\*\*\s*[：:—\-]\s*(.+)$/);
+      const arrowBullet = !kvBullet
+        ? t.match(/^(?:[-·*]|\d+\.)\s+(.+?)\s*(?:→|=>)\s*(.+)$/)
+        : null;
+      const colonBullet =
+        !kvBullet && !arrowBullet
+          ? t.match(/^(?:[-·*]|\d+\.)\s+([^：:]{1,22})[：:]\s*(.+)$/)
+          : null;
+
+      if (kvBullet) {
+        const left = stripMarkdown(kvBullet[1]);
+        const right = stripMarkdown(kvBullet[2]);
+        if (left && right && !isQuestionLikeText(right)) {
+          ruleBullets.push(`${left}：${right}`);
+        }
+      } else if (arrowBullet) {
+        const left = stripMarkdown(arrowBullet[1]);
+        const right = stripMarkdown(arrowBullet[2]);
+        if (left && right && !isQuestionLikeText(right)) {
+          ruleBullets.push(`${left} → ${right}`);
+        }
+      } else if (colonBullet) {
+        const left = stripMarkdown(colonBullet[1]);
+        const right = stripMarkdown(colonBullet[2]);
+        if (
+          left &&
+          right &&
+          !/^(?:⚠️|易错|注意|提示|误区|坑)/.test(left) &&
+          !isQuestionLikeText(right)
+        ) {
+          ruleBullets.push(`${left}：${right}`);
+        }
+      }
+      if (ruleBullets.length === 0) {
+        proseCandidates.push(clean);
+      }
+    } else {
+      proseCandidates.push(clean);
+      if (
+        !firstProseSubstantive &&
+        ruleBullets.length === 0 &&
+        (clean.length >= 14 ||
+          (clean.length >= 8 &&
+            /(?:是|表示|指|用于|接|区别|强调|相当于|规则|意思|。)/.test(clean)))
+      ) {
+        firstProseSubstantive = clean;
+      }
+    }
+  }
+
+  let headline = "";
+  let vocabNote = "";
+
+  // Priority 1: Explicit conclusion line
+  if (explicitConclusion) {
+    headline = explicitConclusion;
+  }
+
+  // Priority 2: Vocab lookup match
+  if (!headline && vocabHits.length > 0 && (type === "meaning" || trimmed.includes("词库检索"))) {
+    const top = vocabHits[0];
+    headline = top.kanji ? `${top.kanji}（${top.kana}）：${top.cn}` : `${top.kana}：${top.cn}`;
+    vocabNote = `${top.pos ? `${top.pos} · ` : ""}出自第 ${top.lessonId} 课${
+      vocabHits.length > 1 ? `（关联 ${vocabHits.length} 个词条）` : ""
+    }`;
+  }
+
+  // Priority 3: Substantive prose before bullets -> parallel bullet synthesis -> other prose -> table -> fields
+  if (!headline && firstProseSubstantive) {
+    headline = firstProseSubstantive;
+  }
+
+  if (!headline && ruleBullets.length >= 2) {
+    const condensed = ruleBullets
+      .slice(0, 3)
+      .map((b) =>
+        b
+          .replace(/(?:（[^）]{5,}）|\([^)]{5,}\))/g, "")
+          .replace(/\s*⚠️.*$/, "")
+          .trim()
+      )
+      .filter(Boolean);
+    const joined = condensed.join("；");
+    headline =
+      cleanHeading && cleanHeading.length <= 14 && !joined.includes(cleanHeading)
+        ? `${cleanHeading}：${joined}`
+        : joined;
+  }
+
+  if (!headline && ruleBullets.length === 1) {
+    headline = ruleBullets[0];
+  }
+
+  if (!headline && proseCandidates.length > 0) {
+    const preferred =
+      proseCandidates.find(
+        (p) =>
+          p.length >= 8 &&
+          /(?:是|表示|指|用于|接|变|→|＝|=|区别|强调|相当于|意思|规则|不|都)/.test(p)
+      ) ?? proseCandidates[0];
+    headline = preferred;
+  }
+
+  if (!headline && table && table.rows.length > 0) {
+    const rowSummary = table.rows
+      .slice(0, 3)
+      .map((r) => (r.length >= 2 ? `${r[0]}：${r[1]}` : r[0]))
+      .filter(Boolean)
+      .join("；");
+    if (rowSummary) {
+      headline =
+        cleanHeading && cleanHeading.length <= 14 && !rowSummary.includes(cleanHeading)
+          ? `${cleanHeading}：${rowSummary}`
+          : rowSummary;
+    }
+  }
+
+  if (!headline) {
+    headline = memoryTip || grammarRule || mistakePoint || cleanHeading || "AI 解析重点存档";
+  }
+
+  const front = clipClean(headline, 66);
+
+  // Complementary subline (never repeats headline, never question/boilerplate)
+  const exampleHint =
+    examples.length > 0 ? `例：${examples[0].jp}（${examples[0].cn}）` : "";
+  const tableHint =
+    table && table.rows.length > 0 && table.rows[0].length >= 2
+      ? `${table.rows[0][0]}：${table.rows[0][1]}`
+      : "";
+  const notePool = [
+    vocabNote,
+    mistakePoint,
+    memoryTip,
+    grammarRule,
+    ...proseCandidates.slice(0, 4),
+    exampleHint,
+    tableHint,
+  ];
+
+  let note = "";
+  for (const cand of notePool) {
+    if (!cand) continue;
+    const c = cand.trim();
+    if (!c || isQuestionLikeText(c) || isBoilerplateLeadIn(c)) continue;
+    if (isSameOrContained(c, front)) continue;
+    note = clipClean(c, 82);
+    break;
+  }
+
+  return { front, note };
+}
+
 /** Converts a Coach Q&A exchange into a richly structured MistakeDraft ready for 1-click saving. */
 export function buildMistakeDraftFromExchange({
   question,
@@ -327,18 +601,17 @@ export function buildMistakeDraftFromExchange({
 
   const combinedText = `${question ?? ""}\n${trimmed}`;
   const headingMatch = trimmed.match(/^###\s+(.+)$/m);
-  let front = headingMatch
+  const headingTitle = headingMatch
     ? stripMarkdown(headingMatch[1])
         .replace(/^词库检索[「「]?/, "")
         .replace(/[」」]$/, "")
-    : stripMarkdown(question ?? "");
-  if (!front) front = "AI 答疑错题";
-  if (front.length > 42) front = `${front.slice(0, 41)}…`;
+        .trim()
+    : "";
 
   const tables = parseMarkdownTables(trimmed);
   let table: MistakeTable | undefined = tables[0]
     ? {
-        title: headingMatch ? `${front} · 对比详表` : "详细对照表",
+        title: headingTitle ? `${headingTitle} · 对比详表` : "详细对照表",
         ...tables[0],
       }
     : extractBulletComparisonTable(trimmed) ?? undefined;
@@ -349,23 +622,6 @@ export function buildMistakeDraftFromExchange({
     combinedText,
     fallbackLessonId ?? state.currentLesson
   );
-
-  // Extract concise 1-line summary note (skip bare lead-ins ending in colon when richer content follows)
-  let fallbackNote = "";
-  let note = "";
-  for (const rawLine of trimmed.split(/\r?\n/)) {
-    const t = rawLine.trim();
-    if (!t || t.startsWith("###") || t.startsWith("|") || /^>/.test(t)) continue;
-    const clean = stripMarkdown(t);
-    if (clean.length < 6) continue;
-    const clipped = clean.length > 82 ? `${clean.slice(0, 81)}…` : clean;
-    if (!fallbackNote) fallbackNote = clipped;
-    if (!/[：:]$/.test(clean)) {
-      note = clipped;
-      break;
-    }
-  }
-  if (!note) note = fallbackNote || front;
 
   const mistakePoint = extractMatchingLine(
     trimmed,
@@ -384,17 +640,23 @@ export function buildMistakeDraftFromExchange({
   );
 
   // Enrich vocab details if topic matches a curriculum entry
+  const quotedInQuestion = question?.match(/[「『"“]([^」』"”]{1,16})[」』"”]/);
+  const rawSearchSource =
+    headingTitle || quotedInQuestion?.[1] || question || "";
   const cleanSearch = stripMarkdown(
-    (question ?? front).replace(
+    rawSearchSource.replace(
       /是什么意思|什么意思|怎么读|读音|翻译|查一下|是什么|查词|查|区分|怎么用/g,
       ""
     )
-  ).trim();
-  const vocabHits = cleanSearch.length >= 1 && cleanSearch.length <= 16 ? findMatchingVocab(cleanSearch, 4) : [];
+  )
+    .replace(/[「」『』"“”？?！!。，,啊呀呢吗吧\s]+/g, "")
+    .trim();
+  const vocabHits =
+    cleanSearch.length >= 1 && cleanSearch.length <= 16 ? findMatchingVocab(cleanSearch, 4) : [];
 
   let reading: string | undefined;
   let meaning: string | undefined;
-  if (vocabHits.length > 0 && type === "reading") {
+  if (vocabHits.length > 0 && (type === "meaning" || trimmed.includes("词库检索"))) {
     const top = vocabHits[0];
     reading = top.kana;
     meaning = top.cn;
@@ -413,6 +675,18 @@ export function buildMistakeDraftFromExchange({
       };
     }
   }
+
+  const { front, note } = extractDeclarativeTakeaways({
+    trimmed,
+    headingTitle,
+    type,
+    vocabHits,
+    table,
+    examples,
+    mistakePoint,
+    memoryTip,
+    grammarRule,
+  });
 
   const detail: MistakeDetail = {
     ...(reading ? { reading } : {}),
@@ -441,7 +715,6 @@ export function buildMistakeDraftFromTopic(
   state: Pick<PersistedN2State, "currentLesson">
 ): MistakeDraft {
   const cleaned = rawTopic.replace(/[「」『』"“”']/g, "").trim();
-  const norm = normalizeToken(cleaned);
 
   // 1. Check FAQ entries first (longest key / exact boundary match)
   const matchedFaq = findMatchingFaq(cleaned);
@@ -460,14 +733,17 @@ export function buildMistakeDraftFromTopic(
   if (vocabHits.length > 0) {
     const top = vocabHits[0];
     return {
-      type: "reading",
-      front: top.kanji ? `${top.kanji}（${top.kana}）` : top.kana,
-      note: `${top.cn} · 出自第 ${top.lessonId} 课`,
+      type: "meaning",
+      front: clipClean(
+        top.kanji ? `${top.kanji}（${top.kana}）：${top.cn}` : `${top.kana}：${top.cn}`,
+        66
+      ),
+      note: `${top.pos ? `${top.pos} · ` : ""}出自第 ${top.lessonId} 课`,
       lessonId: top.lessonId,
       detail: {
         reading: top.kana,
         meaning: top.cn,
-        mistakePoint: `注意拼写与假名读音：${top.kanji ? `${top.kanji} → ${top.kana}` : top.kana}`,
+        mistakePoint: `注意词义与假名：${top.kanji ? `${top.kanji}（${top.kana}）→ ${top.cn}` : `${top.kana} → ${top.cn}`}`,
         sourceQuestion: rawTopic,
         table: {
           title: `新标日词库匹配详表（共 ${vocabHits.length} 项）`,
@@ -490,10 +766,16 @@ export function buildMistakeDraftFromTopic(
     const id = Math.min(80, Math.max(1, parseInt(lessonMatch[1], 10)));
     const l = getLesson(id);
     if (l) {
+      const grammarSummary = l.grammar.slice(0, 2).join("；");
       return {
         type: inferMistakeType(cleaned),
-        front: cleaned,
-        note: `L${l.id}《${l.title}》重点难点复盘`,
+        front: clipClean(
+          grammarSummary
+            ? `第 ${l.id} 课核心句型：${grammarSummary}`
+            : `第 ${l.id} 课《${l.title}》重点难点复盘`,
+          66
+        ),
+        note: `L${l.id}《${l.title}》（${l.book} · ${l.level}）`,
         lessonId: l.id,
         detail: {
           sourceQuestion: rawTopic,
@@ -510,8 +792,10 @@ export function buildMistakeDraftFromTopic(
 
   // 4. Generic split on colon / dash
   const parts = cleaned.split(/\s*[:：—]\s*/);
-  const front = parts[0]?.trim() || cleaned;
-  const note = parts.slice(1).join(" · ").trim() || "通过 AI 私教快捷收录的重点错题";
+  const headPart = parts[0]?.trim() || cleaned;
+  const tailPart = parts.slice(1).join(" · ").trim();
+  const front = tailPart ? clipClean(`${headPart}：${tailPart}`, 66) : clipClean(headPart, 66);
+  const note = tailPart ? "重点难点对比存档" : "通过 AI 私教快捷收录的重点错题";
 
   return {
     type: inferMistakeType(cleaned),
@@ -519,27 +803,206 @@ export function buildMistakeDraftFromTopic(
     note,
     lessonId: extractLessonIdFromText(cleaned, state.currentLesson),
     detail: {
-      meaning: note !== front ? note : undefined,
+      meaning: tailPart || undefined,
       sourceQuestion: rawTopic,
       mistakePoint: "建议结合当日课文例句与自测遮挡模式反复巩固",
     },
   };
 }
 
+function deriveSummaryFromDetailFields(
+  d: MistakeDetail | undefined,
+  rawFront: string,
+  rawNote: string
+): { headline: string; subline?: string } {
+  const pool: string[] = [];
+  if (d?.meaning && rawFront && !isQuestionLikeText(rawFront) && rawFront.length <= 16) {
+    pool.push(`${rawFront}：${d.meaning}`);
+  }
+  if (d?.meaning) pool.push(d.meaning);
+  if (rawNote && !isQuestionLikeText(rawNote) && !isBoilerplateLeadIn(rawNote)) {
+    pool.push(rawNote);
+  }
+  if (d?.memoryTip) pool.push(d.memoryTip);
+  if (d?.grammarRule) pool.push(d.grammarRule);
+  if (d?.mistakePoint) pool.push(d.mistakePoint);
+  if (d?.table && d.table.rows.length > 0) {
+    const rowSummary = d.table.rows
+      .slice(0, 3)
+      .map((r) => (r.length >= 2 ? `${r[0]}：${r[1]}` : r[0]))
+      .filter(Boolean)
+      .join("；");
+    if (rowSummary) pool.push(rowSummary);
+  }
+  if (d?.examples && d.examples.length > 0) {
+    pool.push(`例：${d.examples[0].jp}（${d.examples[0].cn}）`);
+  }
+
+  const cleanCandidates = pool
+    .map((x) => x.trim())
+    .filter((x) => x.length >= 4 && !isQuestionLikeText(x) && !isBoilerplateLeadIn(x));
+
+  const headline = cleanCandidates[0] ? clipClean(cleanCandidates[0], 66) : rawFront;
+  const sub = cleanCandidates.find((c, idx) => idx > 0 && !isSameOrContained(c, headline));
+  return {
+    headline,
+    ...(sub ? { subline: clipClean(sub, 82) } : {}),
+  };
+}
+
+/** Sanitizes an AI-provided MistakeDraft so collapsed headline is always a declarative takeaway, never a user question. */
+export function sanitizeAIMistakeDraft(draft: MistakeDraft): MistakeDraft {
+  const type = normalizeMistakeType(draft.type);
+  const rawFront = (draft.front || "").trim();
+  const rawNote = (draft.note || "").trim();
+  const srcQ = draft.detail?.sourceQuestion?.trim();
+
+  const frontLooksBad =
+    !rawFront ||
+    isQuestionLikeText(rawFront) ||
+    isBoilerplateLeadIn(rawFront) ||
+    (!!srcQ && isSameOrContained(rawFront, srcQ));
+
+  let front = rawFront;
+  let note = rawNote;
+  const nextDetail: MistakeDetail = { ...(draft.detail ?? {}) };
+
+  if (frontLooksBad) {
+    if (rawFront && !nextDetail.sourceQuestion) {
+      nextDetail.sourceQuestion = rawFront;
+    }
+    if (nextDetail.markdownDetail) {
+      const rebuilt = buildMistakeDraftFromExchange({
+        question: nextDetail.sourceQuestion,
+        reply: nextDetail.markdownDetail,
+        state: { currentLesson: draft.lessonId ?? 1 },
+        fallbackLessonId: draft.lessonId,
+      });
+      if (rebuilt && !isQuestionLikeText(rebuilt.front) && !isBoilerplateLeadIn(rebuilt.front)) {
+        front = rebuilt.front;
+        if (!note || isQuestionLikeText(note) || isBoilerplateLeadIn(note) || isSameOrContained(note, front)) {
+          note = rebuilt.note;
+        }
+      }
+    }
+    if (!front || isQuestionLikeText(front) || isBoilerplateLeadIn(front) || (!!srcQ && isSameOrContained(front, srcQ))) {
+      const derived = deriveSummaryFromDetailFields(nextDetail, rawFront, rawNote);
+      front = derived.headline;
+      if (!note || isQuestionLikeText(note) || isBoilerplateLeadIn(note) || isSameOrContained(note, front)) {
+        note = derived.subline ?? "";
+      }
+    }
+  } else if (nextDetail.meaning && rawFront.length <= 12 && !/[：:=→是]/.test(rawFront)) {
+    front = clipClean(`${rawFront}：${nextDetail.meaning}`, 66);
+  }
+
+  if (note && (isQuestionLikeText(note) || isBoilerplateLeadIn(note) || isSameOrContained(note, front))) {
+    const derived = deriveSummaryFromDetailFields(nextDetail, front, "");
+    note = derived.subline ?? (derived.headline !== front ? derived.headline : "");
+  }
+
+  return {
+    ...draft,
+    type,
+    front: clipClean(front || "AI 解析重点存档", 66),
+    note: note ? clipClean(note, 82) : "",
+    detail: Object.keys(nextDetail).length > 0 ? nextDetail : undefined,
+  };
+}
+
+/** Returns the collapsed card summary for any MistakeItem; guarantees AI entries display useful declarative info. */
+export function getCollapsedSummaryForMistake(m: MistakeItem): {
+  headline: string;
+  subline?: string;
+} {
+  if (m.source !== "ai") {
+    return {
+      headline: m.front,
+      ...(m.note ? { subline: m.note } : {}),
+    };
+  }
+
+  const rawFront = (m.front || "").trim();
+  const rawNote = (m.note || "").trim();
+  const srcQ = m.detail?.sourceQuestion?.trim();
+
+  const frontValid =
+    !!rawFront &&
+    !isQuestionLikeText(rawFront) &&
+    !isBoilerplateLeadIn(rawFront) &&
+    (!srcQ || !isSameOrContained(rawFront, srcQ)) &&
+    !(m.detail?.meaning && rawFront.length <= 12 && !/[：:=→是]/.test(rawFront));
+
+  if (frontValid) {
+    let subline: string | undefined;
+    if (
+      rawNote &&
+      !isQuestionLikeText(rawNote) &&
+      !isBoilerplateLeadIn(rawNote) &&
+      !isSameOrContained(rawNote, rawFront)
+    ) {
+      subline = clipClean(rawNote, 82);
+    } else {
+      const ex = m.detail?.examples?.[0];
+      const fallbackPool = [
+        m.detail?.mistakePoint,
+        m.detail?.memoryTip,
+        m.detail?.grammarRule,
+        m.detail?.meaning,
+        ex ? `例：${ex.jp}（${ex.cn}）` : undefined,
+      ];
+      const pick = fallbackPool.find(
+        (c) =>
+          !!c &&
+          !isQuestionLikeText(c) &&
+          !isBoilerplateLeadIn(c) &&
+          !isSameOrContained(c, rawFront)
+      );
+      if (pick) subline = clipClean(pick, 82);
+    }
+    return {
+      headline: rawFront,
+      ...(subline ? { subline } : {}),
+    };
+  }
+
+  if (m.detail?.markdownDetail) {
+    const rebuilt = buildMistakeDraftFromExchange({
+      question: srcQ,
+      reply: m.detail.markdownDetail,
+      state: { currentLesson: m.lessonId },
+      fallbackLessonId: m.lessonId,
+    });
+    if (rebuilt && !isQuestionLikeText(rebuilt.front) && !isBoilerplateLeadIn(rebuilt.front)) {
+      return {
+        headline: rebuilt.front,
+        ...(rebuilt.note && !isSameOrContained(rebuilt.note, rebuilt.front)
+          ? { subline: rebuilt.note }
+          : {}),
+      };
+    }
+  }
+
+  return deriveSummaryFromDetailFields(m.detail, rawFront, rawNote);
+}
+
 /** Expands any MistakeItem (AI-generated or legacy manual) into rich table & metadata sections for NotebookPage. */
 export function buildDisplaySheetForMistake(m: MistakeItem): MistakeDisplaySheet {
   const lesson = getLesson(m.lessonId);
   const d = m.detail;
+  const normalizedType = normalizeMistakeType(m.type);
+  const headline =
+    m.source === "ai" ? getCollapsedSummaryForMistake(m).headline : m.front;
 
   const infoRows: MistakeInfoRow[] = [
     {
-      label: "考点词条",
-      value: m.front,
-      ...(hasJapaneseKana(m.front) ? { speakText: m.front } : {}),
+      label: m.source === "ai" ? "核心结论" : "考点词条",
+      value: headline,
+      ...(hasJapaneseKana(headline) ? { speakText: headline } : {}),
     },
     {
       label: "分类来源",
-      value: `${MISTAKE_TYPE_LABEL[m.type]} · ${SOURCE_LABEL[m.source]}`,
+      value: `${MISTAKE_TYPE_LABEL[normalizedType]} · ${SOURCE_LABEL[m.source]}`,
       highlight: m.source === "ai" ? "cobalt" : m.source === "review" ? "amber" : undefined,
     },
     {
@@ -559,7 +1022,7 @@ export function buildDisplaySheetForMistake(m: MistakeItem): MistakeDisplaySheet
   }
   if (d?.meaning) {
     infoRows.push({ label: "核心释义", value: d.meaning });
-  } else if (m.note) {
+  } else if (m.note && !isSameOrContained(m.note, headline) && !isBoilerplateLeadIn(m.note)) {
     infoRows.push({ label: "要点摘要", value: m.note });
   }
   if (d?.grammarRule) {
@@ -571,7 +1034,7 @@ export function buildDisplaySheetForMistake(m: MistakeItem): MistakeDisplaySheet
   if (d?.memoryTip) {
     infoRows.push({ label: "速记口诀", value: d.memoryTip, highlight: "emerald" });
   }
-  if (d?.sourceQuestion && d.sourceQuestion !== m.front) {
+  if (d?.sourceQuestion && !isSameOrContained(d.sourceQuestion, headline)) {
     infoRows.push({ label: "原提问", value: d.sourceQuestion });
   }
   infoRows.push({
@@ -585,8 +1048,11 @@ export function buildDisplaySheetForMistake(m: MistakeItem): MistakeDisplaySheet
     d?.table && d.table.headers.length > 0 && d.table.rows.length > 0 ? d.table : null;
 
   if (!table) {
-    const cleanFront = m.front.replace(/[（(][^）)]+[）)]/g, "").trim();
-    const vocabHits = findMatchingVocab(cleanFront, 4);
+    const cleanFront = headline
+      .replace(/[（(][^）)]+[）)]/g, "")
+      .replace(/[：:].*$/, "")
+      .trim();
+    const vocabHits = cleanFront.length >= 1 && cleanFront.length <= 24 ? findMatchingVocab(cleanFront, 4) : [];
     if (vocabHits.length > 0) {
       table = {
         title: "关联词库详表",
