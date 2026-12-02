@@ -8,13 +8,14 @@ import type {
   PersistedN2State,
 } from "../types";
 import { LESSONS, formatLessonFull, getLesson } from "./curriculum";
-import { addDays, diffDays, formatShortDate, parseDate, todayStr } from "./dates";
+import { addDays, diffDays, formatShortDate, getWeekKey, parseDate, todayStr } from "./dates";
 import {
   buildMistakeDraftFromExchange,
   buildMistakeDraftFromTopic,
   findMatchingFaq,
   normalizeMistakeType,
 } from "./mistakeExtractor";
+import { buildLocalWeeklyReport, formatWeeklyReportMarkdown } from "./weeklyReport";
 import { calcMultiDayRedeemQuotes, calcRedeemQuote, getWeeklyRestDate } from "./points";
 import {
   REVIEW_BUFFER_SAFE_DAYS,
@@ -272,6 +273,25 @@ export function runLocalTutor(
       reply: `### 已加入错题本「${draft.front}」\n\n已自动整理为可展开的结构化详情档案，前往「错题 · 设置」点击词条即可展开完整表格：\n\n${table}`,
       schedule_updated: true,
       updated_state: { addMistakes: [draft] },
+      mode: "local",
+    };
+  }
+
+  // 0b. Weekly Report summary request
+  if (/周报|本周总结|上周总结|一周总结|复盘这周|这周表现|本周表现/.test(input)) {
+    const wantsPrev = /上周/.test(input);
+    const targetDate = wantsPrev ? addDays(today, -7) : today;
+    const wk = getWeekKey(targetDate);
+    const existing = (state.weeklyReports ?? []).find((r) => r.weekKey === wk);
+    const report =
+      existing ??
+      buildLocalWeeklyReport(state, wk, {
+        trigger: "manual",
+        asOfDate: wantsPrev ? addDays(today, -1) : today,
+      });
+    return {
+      reply: `${formatWeeklyReportMarkdown(report)}\n\n点击右上角 **「周报」** 可展开完整可视化周报卡片与历史周报。`,
+      schedule_updated: false,
       mode: "local",
     };
   }

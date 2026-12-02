@@ -192,6 +192,7 @@ export interface PointsLedgerEntry {
     | "mojitest"
     | "duolingo"
     | "grammar"
+    | "weekly_report"
     | "redeem"
     | "penalty"
     | "seed";
@@ -271,6 +272,58 @@ export interface AIPatch {
   addMistakes?: MistakeDraft[];
 }
 
+export interface WeeklyReportMetrics {
+  dates: string[];
+  elapsedDays: number;
+  checkinDays: number;
+  protectedRestDays: number;
+  postponeDays: number;
+  missedDays: number;
+  totalTasksChecked: number;
+  avgTasksPerCheckin: number;
+  lessonsAdvanced: number;
+  touchedLessons: number[];
+  unitReviewDays: number;
+  overCapDays: number;
+  mojiReviewDays: number;
+  mojiNewDays: number;
+  mojiComboDays: number;
+  duolingoDays: number;
+  grammarBrowseDays: number;
+  mistakesAdded: number;
+  pointsEarned: number;
+  pointsSpent: number;
+  pointsPenalized: number;
+  pointsNet: number;
+  streakAtReport: number;
+  overallDone: number;
+  overallTotal: number;
+  examSlackDays: number;
+  qualityScore: number;
+  grade: "S" | "A" | "B" | "C" | "D";
+}
+
+export interface WeeklyReport {
+  id: string;
+  weekKey: string;
+  startDate: string;
+  endDate: string;
+  generatedAt: string;
+  trigger: "auto" | "manual";
+  mode: "ai" | "local";
+  keywords: string[];
+  headline: string;
+  progressReview: string;
+  qualityReview: string;
+  encouragement: string;
+  nudge: string;
+  rewardPoints: number;
+  rewardReason: string;
+  rewardAwarded: boolean;
+  read: boolean;
+  metrics: WeeklyReportMetrics;
+}
+
 export interface PersistedN2State {
   version: number;
   startDate: string;
@@ -300,6 +353,7 @@ export interface PersistedN2State {
   checkins: Record<string, CheckinRecord>;
   mistakes: MistakeItem[];
   chats: ChatMessage[];
+  weeklyReports: WeeklyReport[];
   coachContext: string;
   settings: AppSettings;
   installedHintDismissed: boolean;

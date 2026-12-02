@@ -15,6 +15,7 @@ import type {
   PointsLedgerEntry,
   ReviewRating,
   ToastItem,
+  WeeklyReport,
 } from "../types";
 import { TOTAL_LESSONS, getLesson, isUnitEndLesson } from "../engine/curriculum";
 import { addDays, diffDays, firstSundayOf, getWeekKey, todayStr } from "../engine/dates";
@@ -182,6 +183,7 @@ export function createSyncedInitialState(): PersistedN2State {
     },
     mistakes: [],
     chats: [],
+    weeklyReports: [],
     coachContext: "",
     settings: DEFAULT_SETTINGS,
     installedHintDismissed: false,
@@ -292,6 +294,11 @@ interface N2Store extends PersistedN2State {
   removeChatMessage: (id: string) => void;
   clearChat: () => void;
   setCoachContext: (ctx: string) => void;
+  saveWeeklyReport: (
+    report: WeeklyReport,
+    options?: { grantReward?: boolean }
+  ) => { report: WeeklyReport; pointsGranted: number };
+  markWeeklyReportRead: (weekKey: string) => void;
   applyAIPatch: (patch: AIPatch) => {
     applied: string[];
     rejected?: string;
@@ -1655,6 +1662,80 @@ export const useN2Store = create<N2Store>()(
 
       setCoachContext: (ctx) => set({ coachContext: ctx.slice(0, 500) }),
 
+      saveWeeklyReport: (incoming, options = {}) => {
+        const state = get();
+        const list = state.weeklyReports ?? [];
+        const existing = list.find((r) => r.weekKey === incoming.weekKey);
+
+        let pointsGranted = 0;
+        let nextPoints = state.points;
+        let nextLedger = state.pointsLedger;
+        let nextLastGain = state.lastPointsGain;
+
+        let finalReport: WeeklyReport;
+        if (existing?.rewardAwarded) {
+          // Strict idempotency: never double-award points for a week already settled
+          finalReport = {
+            ...incoming,
+            rewardPoints: existing.rewardPoints,
+            rewardReason: existing.rewardReason,
+            rewardAwarded: true,
+            read: incoming.read || existing.read,
+          };
+        } else if (options.grantReward) {
+          const grant = Math.max(0, Math.min(15, Math.round(incoming.rewardPoints || 0)));
+          finalReport = {
+            ...incoming,
+            rewardPoints: grant,
+            rewardAwarded: true,
+          };
+          if (grant > 0) {
+            pointsGranted = grant;
+            nextPoints = state.points + grant;
+            const entry: PointsLedgerEntry = {
+              id: makeId("pts"),
+              date: todayStr(),
+              createdAt: new Date().toISOString(),
+              delta: grant,
+              balanceAfter: nextPoints,
+              reason: `AI 周报奖励（${incoming.weekKey} · ${incoming.metrics.grade}级）：${incoming.rewardReason}`,
+              kind: "weekly_report",
+            };
+            nextLedger = [entry, ...state.pointsLedger].slice(0, 80);
+            nextLastGain = { amount: grant, stamp: Date.now() };
+          }
+        } else {
+          finalReport = {
+            ...incoming,
+            rewardPoints: Math.max(0, Math.min(15, Math.round(incoming.rewardPoints || 0))),
+            rewardAwarded: false,
+          };
+        }
+
+        const nextReports = [
+          finalReport,
+          ...list.filter((r) => r.weekKey !== finalReport.weekKey),
+        ]
+          .sort((a, b) => (a.weekKey < b.weekKey ? 1 : a.weekKey > b.weekKey ? -1 : 0))
+          .slice(0, 16);
+
+        set({
+          weeklyReports: nextReports,
+          points: nextPoints,
+          pointsLedger: nextLedger,
+          lastPointsGain: nextLastGain,
+        });
+
+        return { report: finalReport, pointsGranted };
+      },
+
+      markWeeklyReportRead: (weekKey) =>
+        set((s) => ({
+          weeklyReports: (s.weeklyReports ?? []).map((r) =>
+            r.weekKey === weekKey && !r.read ? { ...r, read: true } : r
+          ),
+        })),
+
       applyAIPatch: (patch) => {
         const applied: string[] = [];
         const addedMistakeIds: string[] = [];
@@ -1932,6 +2013,9 @@ export const useN2Store = create<N2Store>()(
             pointsLedger: Array.isArray(raw.pointsLedger) ? raw.pointsLedger : s.pointsLedger,
             reviewPointsByDate: raw.reviewPointsByDate ?? {},
             mistakes: normalizeMistakeList(raw.mistakes ?? s.mistakes),
+            weeklyReports: Array.isArray(raw.weeklyReports)
+              ? raw.weeklyReports.slice(0, 16)
+              : s.weeklyReports ?? [],
             settings: {
               ...DEFAULT_SETTINGS,
               ...(raw.settings ?? {}),
@@ -1963,6 +2047,9 @@ export const useN2Store = create<N2Store>()(
             pointsLedger: Array.isArray(raw.pointsLedger) ? raw.pointsLedger : s.pointsLedger,
             reviewPointsByDate: raw.reviewPointsByDate ?? {},
             mistakes: normalizeMistakeList(raw.mistakes ?? s.mistakes),
+            weeklyReports: Array.isArray(raw.weeklyReports)
+              ? raw.weeklyReports.slice(0, 16)
+              : s.weeklyReports ?? [],
             settings: {
               ...DEFAULT_SETTINGS,
               ...(raw.settings ?? {}),
@@ -2001,6 +2088,9 @@ export const useN2Store = create<N2Store>()(
           pointsLedger: p.pointsLedger ?? current.pointsLedger,
           reviewPointsByDate: p.reviewPointsByDate ?? {},
           mistakes: normalizeMistakeList(p.mistakes ?? current.mistakes),
+          weeklyReports: Array.isArray(p.weeklyReports)
+            ? p.weeklyReports.slice(0, 16)
+            : current.weeklyReports ?? [],
           settings: {
             ...DEFAULT_SETTINGS,
             ...(p.settings ?? {}),

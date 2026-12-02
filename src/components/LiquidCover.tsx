@@ -42,6 +42,7 @@ export function LiquidCover({
   const todayDone = !!checkinRec?.completedAt;
   const mojiCount = (checkinRec?.mojitestReviewDone ? 1 : 0) + (checkinRec?.mojitestNewDone ? 1 : 0);
   const duolingoDone = !!checkinRec?.duolingoDone;
+  const hasUnreadReport = (state.weeklyReports ?? []).some((r) => !r.read);
 
   // Motionface / sandydesignstudio inspired Kinetic Typography Arc Wheel tracks
   const wheelTracks = useMemo<WheelTrack[]>(() => {
@@ -70,6 +71,9 @@ export function LiquidCover({
 
     return [
       { id: "main", label: mainTitle, accent: true },
+      ...(hasUnreadReport
+        ? [{ id: "weekly-report", label: "周末 AI 周报已送达", accent: true }]
+        : []),
       { id: "lesson", label: lessonCaption },
       { id: "moji", label: `MOJiTest ${mojiCount}/2` },
       {
@@ -90,6 +94,7 @@ export function LiquidCover({
     state.dayPhase,
     mojiCount,
     duolingoDone,
+    hasUnreadReport,
     grammarFocus.lessonId,
     grammarFocus.stageLabel,
   ]);

@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   BookmarkPlus,
   Bot,
+  FileBarChart2,
   Send,
   Settings2,
   Sparkles,
@@ -12,7 +13,14 @@ import {
 } from "lucide-react";
 import type { ChatMessage, MistakeType } from "../types";
 import { useN2Store } from "../store/useN2Store";
+import { addDays, getWeekKey, todayStr } from "../engine/dates";
 import { callRemoteTutor, runLocalTutor } from "../engine/tutor";
+import {
+  formatWeeklyReportMarkdown,
+  generateWeeklyReport,
+  getWeekDatesForKey,
+  isWeekEligibleForReward,
+} from "../engine/weeklyReport";
 import {
   buildMistakeDraftFromExchange,
   isQuestionLikeText,
@@ -23,6 +31,7 @@ import { burstFromEvent } from "../components/SparkBurst";
 import { LiquidCard, MarkdownView, SectionHeader, SwissTag } from "../components/SwissUI";
 
 const QUICK_PROMPTS = [
+  "生成本周 AI 周报",
   "に 和 で 表示场所时怎么区分？",
   "查一下「荷物」是什么意思",
   "把刚才的知识点加入错题本",
@@ -60,9 +69,11 @@ function resolveDraftForMessage(
 export function CoachPage({
   onGoSettings,
   onGoNotebook,
+  onOpenWeeklyReport,
 }: {
   onGoSettings: () => void;
   onGoNotebook: (mistakeId?: string) => void;
+  onOpenWeeklyReport: (weekKey?: string) => void;
 }) {
   const state = useN2Store();
   const [input, setInput] = useState("");
@@ -70,6 +81,7 @@ export function CoachPage({
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const hasApiKey = !!state.settings.ai.apiKey.trim();
+  const unreadWeeklyReport = (state.weeklyReports ?? []).find((r) => !r.read) ?? null;
 
   const sendMessage = async (text?: string) => {
     const query = (text ?? input).trim();
@@ -87,6 +99,38 @@ export function CoachPage({
     setLoading(true);
     try {
       const latestState = useN2Store.getState();
+
+      // Dedicated Weekly Report generation flow (supports both Online LLM & Smart Local Engine + idempotent rewards)
+      if (/周报|本周总结|上周总结|一周总结|复盘这周|这周表现|本周表现/.test(query)) {
+        const now = todayStr();
+        const wantsPrev = /上周/.test(query);
+        const wk = getWeekKey(wantsPrev ? addDays(now, -7) : now);
+        const dates = getWeekDatesForKey(wk, now);
+        const asOfDate = dates[6] < now ? dates[6] : now;
+        const generated = await generateWeeklyReport(latestState, wk, {
+          trigger: "manual",
+          asOfDate,
+        });
+        const saved = useN2Store.getState().saveWeeklyReport(
+          { ...generated, read: true },
+          { grantReward: isWeekEligibleForReward(wk, now) }
+        );
+        const applied: string[] = [];
+        if (saved.pointsGranted > 0) {
+          applied.push(`AI 周报奖励 +${saved.pointsGranted} PTS`);
+          state.toast(`周报已生成 · 获赠奖励 +${saved.pointsGranted} PTS`, "ok");
+        }
+        state.pushChat({
+          id: `a-${Date.now().toString(36)}`,
+          role: "assistant",
+          content: formatWeeklyReportMarkdown(saved.report),
+          createdAt: Date.now(),
+          applied,
+          mode: saved.report.mode,
+        });
+        return;
+      }
+
       const res = hasApiKey
         ? await callRemoteTutor(latestState, latestState.chats, query).catch(() =>
             runLocalTutor(latestState, query, latestState.chats)
@@ -190,6 +234,17 @@ export function CoachPage({
                 <Trash2 size={13} />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => onOpenWeeklyReport(unreadWeeklyReport?.weekKey)}
+              className="liquid-pill relative inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-swiss-ink2 hover:text-swiss-ink"
+            >
+              <FileBarChart2 size={11} className="text-swiss-red" />
+              周报
+              {unreadWeeklyReport && (
+                <span className="h-1.5 w-1.5 rounded-full bg-swiss-red shadow-[0_0_6px_rgba(225,29,72,0.75)]" />
+              )}
+            </button>
             <button
               type="button"
               onClick={onGoSettings}
@@ -329,6 +384,23 @@ export function CoachPage({
                           已执行 · {a}
                         </SwissTag>
                       ))}
+                    </div>
+                  )}
+
+                  {msg.content.includes("### 本周 AI 学习周报") && (
+                    <div className="mt-3 flex items-center justify-end border-t border-swiss-line pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const wkMatch = msg.content.match(/(\d{4}-W\d{2})/);
+                          onOpenWeeklyReport(wkMatch?.[1]);
+                        }}
+                        className="liquid-pill swiss-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold text-swiss-cobalt"
+                      >
+                        <FileBarChart2 size={12} />
+                        展开可视化周报卡片
+                        <ArrowUpRight size={11} />
+                      </button>
                     </div>
                   )}
 

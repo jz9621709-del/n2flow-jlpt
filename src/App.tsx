@@ -2,11 +2,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useN2Store } from "./store/useN2Store";
 import { initCloudSyncLifecycle } from "./store/useCloudStore";
 import { decodeSyncCode } from "./engine/export";
+import { todayStr } from "./engine/dates";
+import { generateWeeklyReport, getAutoPushTargetWeekKey } from "./engine/weeklyReport";
 import { BottomNav, type NavTab, ToastStack } from "./components/SwissUI";
 import { FluidBackdrop } from "./components/FluidBackdrop";
 import { LiquidCover } from "./components/LiquidCover";
 import { PointsModal } from "./components/PointsModal";
 import { WeeklyRestModal } from "./components/WeeklyRestModal";
+import { WeeklyReportModal } from "./components/WeeklyReportModal";
 import { SyncModal } from "./components/SyncModal";
 import { TodayPage } from "./pages/TodayPage";
 import { CoachPage } from "./pages/CoachPage";
@@ -42,7 +45,10 @@ export default function App() {
   const [highlightMistakeId, setHighlightMistakeId] = useState<string | null>(null);
   const [pointsOpen, setPointsOpen] = useState(false);
   const [weeklyRestOpen, setWeeklyRestOpen] = useState(false);
+  const [weeklyReportOpen, setWeeklyReportOpen] = useState(false);
+  const [activeReportWeekKey, setActiveReportWeekKey] = useState<string | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
+  const autoPushRunningRef = useRef(false);
 
   const mainRef = useRef<HTMLElement>(null);
   const scrollBarRef = useRef<HTMLDivElement>(null);
@@ -158,7 +164,7 @@ export default function App() {
   };
 
   const unmasteredMistakes = useN2Store((s) => s.mistakes.filter((m) => !m.mastered).length);
-  const anyModalOpen = pointsOpen || weeklyRestOpen || syncOpen;
+  const anyModalOpen = pointsOpen || weeklyRestOpen || weeklyReportOpen || syncOpen;
 
   useEffect(() => {
     return initCloudSyncLifecycle();
@@ -184,6 +190,67 @@ export default function App() {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  // Weekend automatic AI Weekly Report push & bonus points settlement
+  useEffect(() => {
+    const checkWeeklyPush = async () => {
+      if (autoPushRunningRef.current) return;
+      const latest = useN2Store.getState();
+      const today = todayStr();
+      const targetWk = getAutoPushTargetWeekKey(latest, today);
+      if (!targetWk) return;
+
+      autoPushRunningRef.current = true;
+      try {
+        const report = await generateWeeklyReport(latest, targetWk, {
+          trigger: "auto",
+          asOfDate: today,
+        });
+        const saved = useN2Store
+          .getState()
+          .saveWeeklyReport({ ...report, read: false }, { grantReward: true });
+        useN2Store
+          .getState()
+          .toast(
+            saved.pointsGranted > 0
+              ? `周末 AI 周报已送达！获赠奖励 +${saved.pointsGranted} PTS`
+              : `周末 AI 周报（${targetWk}）已送达，点击查看复盘`,
+            "ok"
+          );
+        if (
+          typeof Notification !== "undefined" &&
+          latest.settings.notificationsEnabled &&
+          Notification.permission === "granted"
+        ) {
+          try {
+            new Notification("N2-FLOW 周末 AI 周报已送达", {
+              body: `${saved.report.headline}${
+                saved.pointsGranted > 0 ? `（奖励 +${saved.pointsGranted} PTS）` : ""
+              }`,
+            });
+          } catch {
+            // Ignore notification permission / runtime errors
+          }
+        }
+      } finally {
+        autoPushRunningRef.current = false;
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void checkWeeklyPush();
+    }, 800);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void checkWeeklyPush();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -254,6 +321,11 @@ export default function App() {
       flipSwapTimerRef.current = null;
       commitSwap();
     }, 165);
+  };
+
+  const openWeeklyReport = (weekKey?: string) => {
+    setActiveReportWeekKey(weekKey ?? null);
+    setWeeklyReportOpen(true);
   };
 
   const openAISettings = () => {
@@ -419,6 +491,7 @@ export default function App() {
                 <TodayPage
                   onOpenPoints={() => setPointsOpen(true)}
                   onOpenWeeklyRest={() => setWeeklyRestOpen(true)}
+                  onOpenWeeklyReport={openWeeklyReport}
                   onOpenSync={() => setSyncOpen(true)}
                   onOpenCover={() => setShowCover(true)}
                 />
@@ -427,6 +500,7 @@ export default function App() {
                 <CoachPage
                   onGoSettings={openAISettings}
                   onGoNotebook={openNotebookMistake}
+                  onOpenWeeklyReport={openWeeklyReport}
                 />
               )}
               {tab === "roadmap" && (
@@ -465,6 +539,12 @@ export default function App() {
         open={weeklyRestOpen}
         onClose={() => setWeeklyRestOpen(false)}
         onOpenPoints={() => setPointsOpen(true)}
+      />
+      <WeeklyReportModal
+        open={weeklyReportOpen}
+        initialWeekKey={activeReportWeekKey}
+        onClose={() => setWeeklyReportOpen(false)}
+        onGoCoach={() => switchTab("coach", "right")}
       />
       <SyncModal open={syncOpen} onClose={() => setSyncOpen(false)} />
       <ToastStack />

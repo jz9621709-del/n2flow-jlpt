@@ -122,6 +122,7 @@ export function buildSyncableSnapshot(state: PersistedN2State): PersistedN2State
     checkins: state.checkins,
     mistakes: state.mistakes,
     chats: state.chats.slice(-20),
+    weeklyReports: (state.weeklyReports ?? []).slice(0, 16),
     coachContext: state.coachContext,
     settings: {
       ...state.settings,

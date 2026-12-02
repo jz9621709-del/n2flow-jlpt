@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   ChevronDown,
   Coffee,
+  FileBarChart2,
   Flame,
+  Gift,
   Info,
   Plus,
   RefreshCw,
@@ -82,11 +84,13 @@ const MISTAKE_TYPES: Array<{ key: MistakeType; label: string }> = [
 export function TodayPage({
   onOpenPoints,
   onOpenWeeklyRest,
+  onOpenWeeklyReport,
   onOpenSync,
   onOpenCover,
 }: {
   onOpenPoints: () => void;
   onOpenWeeklyRest: () => void;
+  onOpenWeeklyReport: (weekKey?: string) => void;
   onOpenSync: () => void;
   onOpenCover: () => void;
 }) {
@@ -147,6 +151,10 @@ export function TodayPage({
   const mojiNewDone = !!checkinRec?.mojitestNewDone;
   const mojiCount = (mojiReviewDone ? 1 : 0) + (mojiNewDone ? 1 : 0);
   const duolingoDone = !!checkinRec?.duolingoDone;
+  const unreadWeeklyReport = useMemo(
+    () => (state.weeklyReports ?? []).find((r) => !r.read) ?? null,
+    [state.weeklyReports]
+  );
 
   const rewardPreview = useMemo(
     () =>
@@ -571,25 +579,85 @@ export function TodayPage({
         </LiquidCard>
       </section>
 
+      {/* ===== WEEKEND AUTO-PUSH AI WEEKLY REPORT BANNER ===== */}
+      {unreadWeeklyReport && (
+        <section className="anim-enter-d2 px-4">
+          <LiquidCard className="!border-swiss-red/25 !bg-gradient-to-br !from-white/95 !to-swiss-redSoft/70">
+            <button
+              type="button"
+              onClick={() => onOpenWeeklyReport(unreadWeeklyReport.weekKey)}
+              className="swiss-press flex w-full items-start justify-between gap-3 p-4 text-left"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <SwissTag tone="red">
+                    <Sparkles size={10} />
+                    周末 AI 周报已送达
+                  </SwissTag>
+                  <SwissTag tone="ink">
+                    {unreadWeeklyReport.metrics.grade} 级 · {unreadWeeklyReport.metrics.qualityScore}分
+                  </SwissTag>
+                  {unreadWeeklyReport.rewardAwarded && unreadWeeklyReport.rewardPoints > 0 && (
+                    <SwissTag tone="emerald">
+                      <Gift size={10} />+{unreadWeeklyReport.rewardPoints}P 已入账
+                    </SwissTag>
+                  )}
+                </div>
+                <p className="mt-2 text-[14px] font-bold leading-snug text-swiss-ink">
+                  {unreadWeeklyReport.headline}
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {unreadWeeklyReport.keywords.slice(0, 3).map((kw, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-full bg-white/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-swiss-ink2"
+                    >
+                      #{kw}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-swiss-ink px-3 py-1.5 font-mono text-[10.5px] font-bold text-white shadow-glass-ink">
+                查看
+                <ArrowRight size={11} />
+              </span>
+            </button>
+          </LiquidCard>
+        </section>
+      )}
+
       {/* ===== 01 // TODAY'S MAIN QUEST & 5D CHECKLIST ===== */}
       <section className="anim-enter-d2 px-4">
         <SectionHeader
           index="01"
           title="今日主线"
           right={
-            !isRestDay && !isUnitReview && !todayDone ? (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  setEditWordCount(curLessonWordCount);
-                  setShowAdjustModal(true);
-                }}
-                className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-ink2"
+                onClick={() => onOpenWeeklyReport(unreadWeeklyReport?.weekKey)}
+                className="liquid-pill relative inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-ink2 hover:text-swiss-ink"
               >
-                <SlidersHorizontal size={11} />
-                调整
+                <FileBarChart2 size={11} className="text-swiss-red" />
+                AI 周报
+                {unreadWeeklyReport && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-swiss-red shadow-[0_0_6px_rgba(225,29,72,0.75)]" />
+                )}
               </button>
-            ) : undefined
+              {!isRestDay && !isUnitReview && !todayDone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditWordCount(curLessonWordCount);
+                    setShowAdjustModal(true);
+                  }}
+                  className="liquid-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-swiss-ink2"
+                >
+                  <SlidersHorizontal size={11} />
+                  调整
+                </button>
+              )}
+            </div>
           }
         />
 

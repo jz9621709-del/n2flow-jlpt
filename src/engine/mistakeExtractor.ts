@@ -318,6 +318,7 @@ const NON_KNOWLEDGE_SIGNATURES = [
   "### 已自动扣除",
   "### 请先问一个问题",
   "### 暂无历史问答可收录",
+  "### 本周 AI 学习周报",
 ];
 
 const QUESTION_OUTER_REGEX =
