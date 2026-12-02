@@ -1577,15 +1577,30 @@ export const useN2Store = create<N2Store>()(
       jumpToLesson: (lessonId, phase = "Day A") =>
         set((s) => {
           const clamped = Math.min(TOTAL_LESSONS, Math.max(1, lessonId));
+          const requiredDays: 1 | 2 | 3 =
+            phase === "Day C" ? 3 : phase === "Day B" ? 2 : 1;
+          const curDays = getLessonDays(s, clamped);
+          const nextLessonDays =
+            curDays < requiredDays
+              ? { ...s.lessonDays, [clamped]: requiredDays }
+              : s.lessonDays;
+
           const nextLessons = { ...s.lessons };
           for (let i = 1; i < clamped; i++) {
             nextLessons[i] = { ...(nextLessons[i] ?? { id: i }), id: i, status: "completed" };
           }
-          nextLessons[clamped] = {
-            ...(nextLessons[clamped] ?? { id: clamped }),
-            id: clamped,
-            status: "in_progress",
-          };
+
+          const prevTarget = nextLessons[clamped];
+          const wasCompleted = prevTarget?.status === "completed";
+          const nextTarget: LessonProgress = wasCompleted
+            ? { id: clamped, status: "in_progress" }
+            : { ...(prevTarget ?? { id: clamped }), id: clamped, status: "in_progress" };
+
+          if (phase !== "Day A" && !nextTarget.dayADoneAt) {
+            nextTarget.dayADoneAt = addDays(todayStr(), -1);
+          }
+          nextLessons[clamped] = nextTarget;
+
           const completedUnits = new Set(s.completedUnitReviews ?? []);
           for (let u = 4; u < clamped; u += 4) completedUnits.add(u);
           const filteredUnits = [...completedUnits].filter((u) => u < clamped).sort((a, b) => a - b);
@@ -1593,6 +1608,7 @@ export const useN2Store = create<N2Store>()(
           return {
             currentLesson: clamped,
             dayPhase: phase,
+            lessonDays: nextLessonDays,
             lessons: nextLessons,
             completedUnitReviews: filteredUnits,
           };

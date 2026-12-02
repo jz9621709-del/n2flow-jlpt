@@ -24,6 +24,7 @@ import {
   getBookProgress,
   getLessonDays,
   getLessonWordCount,
+  getWordBatch,
 } from "../engine/scheduler";
 import {
   GlassModal,
@@ -34,10 +35,34 @@ import {
 } from "../components/SwissUI";
 import { VocabDrawer } from "../components/VocabDrawer";
 
+const START_PHASE_OPTIONS: Array<{
+  phase: "Day A" | "Day B" | "Day C";
+  short: string;
+  desc: string;
+  minDays: 1 | 2 | 3;
+}> = [
+  { phase: "Day A", short: "Day A", desc: "第 1 天", minDays: 1 },
+  { phase: "Day B", short: "Day B", desc: "第 2 天", minDays: 2 },
+  { phase: "Day C", short: "Day C", desc: "第 3 天", minDays: 3 },
+];
+
 export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void }) {
   const state = useN2Store();
   const [view, setView] = useState<"plan" | "map">("plan");
   const [selectedLessonId, setSelectedLessonId] = useState<number | null>(null);
+  const [startPhase, setStartPhase] = useState<"Day A" | "Day B" | "Day C">("Day A");
+
+  const openLessonModal = (lessonId: number) => {
+    setSelectedLessonId(lessonId);
+    if (
+      lessonId === state.currentLesson &&
+      (state.dayPhase === "Day A" || state.dayPhase === "Day B" || state.dayPhase === "Day C")
+    ) {
+      setStartPhase(state.dayPhase);
+    } else {
+      setStartPhase("Day A");
+    }
+  };
 
   const today = todayStr();
   const plan16 = useMemo(() => generateSchedule(state, today, 16), [state, today]);
@@ -97,7 +122,7 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
                 return (
                   <div
                     key={day.date}
-                    onClick={() => !isRest && setSelectedLessonId(day.lessonId)}
+                    onClick={() => !isRest && openLessonModal(day.lessonId)}
                     className={`swiss-row-interactive flex items-start gap-3.5 px-4 py-3.5 ${
                       day.isToday
                         ? "bg-gradient-to-r from-swiss-redSoft/65 to-transparent"
@@ -281,7 +306,7 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
                         <button
                           key={l.id}
                           type="button"
-                          onClick={() => setSelectedLessonId(l.id)}
+                          onClick={() => openLessonModal(l.id)}
                           className={`swiss-press relative flex flex-col justify-between rounded-[16px] border p-2.5 text-left transition-all ${
                             isCur
                               ? "border-swiss-red bg-gradient-to-br from-rose-500 to-swiss-red text-white shadow-glass-red"
@@ -344,31 +369,91 @@ export function RoadmapPage({ onOpenWeeklyRest }: { onOpenWeeklyRest: () => void
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  state.jumpToLesson(selectedLesson.id, "Day A");
-                  state.toast(`已切换至第 ${selectedLesson.id} 课 Day A`, "ok");
-                  setSelectedLessonId(null);
-                }}
-                className="swiss-btn-primary flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold"
-              >
-                <Play size={12} />
-                从这课开始
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  state.applyAIPatch({ resetReviewForLesson: selectedLesson.id });
-                  state.toast(`已重置第 ${selectedLesson.id} 课复习周期`, "info");
-                }}
-                className="swiss-btn-ghost flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
-              >
-                <RotateCcw size={12} />
-                重置复习卡
-              </button>
-            </div>
+            {(() => {
+              const curLessonDays = getLessonDays(state, selectedLesson.id);
+              const selectedOpt =
+                START_PHASE_OPTIONS.find((o) => o.phase === startPhase) ?? START_PHASE_OPTIONS[0];
+              const effectiveTotalDays = Math.max(curLessonDays, selectedOpt.minDays) as 1 | 2 | 3;
+              const phaseIdx = selectedOpt.minDays - 1;
+              const batch = getWordBatch(state, selectedLesson.id, phaseIdx, effectiveTotalDays);
+              const willExpandDays = effectiveTotalDays > curLessonDays;
+
+              return (
+                <div className="space-y-2.5">
+                  <div className="rounded-[20px] border border-white/90 bg-white/80 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-bold tracking-[0.1em] text-swiss-ink3">
+                        选择起始天（A / B / C）
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-swiss-ink2 tnum">
+                        词批 {batch.from}–{batch.to}（{batch.size} 词）
+                      </span>
+                    </div>
+                    <div className="mt-2.5 grid grid-cols-3 gap-2">
+                      {START_PHASE_OPTIONS.map((opt) => {
+                        const active = startPhase === opt.phase;
+                        return (
+                          <button
+                            key={opt.phase}
+                            type="button"
+                            onClick={() => setStartPhase(opt.phase)}
+                            className={`swiss-press rounded-[15px] border py-2 text-center transition-all ${
+                              active
+                                ? "border-swiss-red bg-swiss-red text-white shadow-glass-red"
+                                : "border-white/95 bg-white/90 text-swiss-ink2 hover:bg-white"
+                            }`}
+                          >
+                            <span className="block font-mono text-[12.5px] font-bold">
+                              {opt.short}
+                            </span>
+                            <span className="mt-0.5 block font-mono text-[9.5px] opacity-75">
+                              {opt.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {willExpandDays && (
+                      <p className="mt-2 font-mono text-[10.5px] text-swiss-cobalt">
+                        当前本课为 {curLessonDays} 天排期，切换至 {startPhase} 将自动扩展为{" "}
+                        {effectiveTotalDays} 天。
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        state.jumpToLesson(selectedLesson.id, startPhase);
+                        state.toast(
+                          willExpandDays
+                            ? `已切换至第 ${selectedLesson.id} 课 ${startPhase}（本课排期已同步为 ${effectiveTotalDays} 天）`
+                            : `已切换至第 ${selectedLesson.id} 课 ${startPhase}`,
+                          "ok"
+                        );
+                        setSelectedLessonId(null);
+                      }}
+                      className="swiss-btn-primary flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-bold"
+                    >
+                      <Play size={12} />
+                      从 {startPhase} 开始
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        state.applyAIPatch({ resetReviewForLesson: selectedLesson.id });
+                        state.toast(`已重置第 ${selectedLesson.id} 课复习周期`, "info");
+                      }}
+                      className="swiss-btn-ghost flex items-center justify-center gap-1.5 py-2.5 text-[12px] font-semibold"
+                    >
+                      <RotateCcw size={12} />
+                      重置复习卡
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
             {selectedLesson.id % 4 === 0 && (
               <button
